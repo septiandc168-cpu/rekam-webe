@@ -304,7 +304,7 @@
                                 </div>
                             </div>
                             <div class="row">
-                                <div class="col-md-12 mb-3">
+                                <div class="col-md-6 mb-3">
                                     <label class="form-label">Hasil yang Dicapai <span
                                             class="text-danger">*</span></label>
                                     <textarea name="hasil_dicapai" class="form-control summernote-editor" rows="4"
@@ -312,10 +312,10 @@
                                     <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Jelaskan
                                         pencapaian utama yang diperoleh dari pelaksanaan kegiatan ini.</small>
                                 </div>
-                                <div class="col-md-12 mb-3">
+                                <div class="col-md-6 mb-3">
                                     <label class="form-label">Catatan Evaluasi & Rekomendasi <span
                                             class="text-danger">*</span></label>
-                                    <textarea name="evaluasi_rekomendasi" class="form-control summernote-editor" rows="5"
+                                    <textarea name="evaluasi_rekomendasi" class="form-control summernote-editor" rows="4"
                                         placeholder="Masukkan catatan evaluasi & rekomendasi..." required>{!! old('evaluasi_rekomendasi') !!}</textarea>
                                     <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Berikan
                                         penilaian keseluruhan dan saran perbaikan untuk kegiatan serupa di masa
