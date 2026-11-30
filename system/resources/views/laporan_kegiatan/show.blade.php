@@ -855,16 +855,9 @@
                                 </div>
                             </div>
                             <div id="map-show-laporan" style="height: 210px; width: 100%; border-radius: 4px; border: 1px solid #ddd;"></div>
-                            <div class="d-flex justify-content-between align-items-center mt-2 px-1">
-                                <small class="text-muted" style="font-size:0.7rem;">
-                                    <i class="fas fa-crosshairs mr-1"></i>{{ $showLat }}, {{ $showLng }}
-                                </small>
-                                <a href="https://www.google.com/maps?q={{ $showLat }},{{ $showLng }}" target="_blank"
-                                    rel="noopener noreferrer" class="btn btn-xs btn-outline-primary"
-                                    style="font-size:0.68rem; padding: 1px 6px; border-radius: 3px;">
-                                    <i class="fas fa-external-link-alt mr-1"></i>Google Maps
-                                </a>
-                            </div>
+                            <small class="text-muted d-block mt-1 text-center" style="font-size:0.7rem;">
+                                <i class="fas fa-crosshairs mr-1"></i>{{ $showLat }}, {{ $showLng }}
+                            </small>
                         </div>
                     </div>
                 @endif
