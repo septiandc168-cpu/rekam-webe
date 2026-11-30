@@ -200,6 +200,19 @@
                                         lokasi spesifik tempat kegiatan berlangsung (nama desa/kecamatan/kabupaten).</small>
                                 </div>
                             </div>
+                            <div class="row">
+                                <div class="col-md-12 mb-3">
+                                    <label class="form-label">Titik Koordinat Lokasi <span class="text-danger">*</span></label>
+                                    <div class="input-group mb-2">
+                                        <input type="text" id="location_lat" name="lat" class="form-control"
+                                            placeholder="Latitude" value="{{ old('lat', $laporanKegiatan->lat) }}" readonly required>
+                                        <input type="text" id="location_lng" name="lng" class="form-control"
+                                            placeholder="Longitude" value="{{ old('lng', $laporanKegiatan->lng) }}" readonly required>
+                                    </div>
+                                    <small class="text-muted d-block mb-2"><i class="fas fa-info-circle mr-1"></i>Tentukan titik lokasi kegiatan dengan mengklik langsung pada peta, menggunakan tombol GPS lokasi saya, atau kotak pencarian.</small>
+                                    <div id="map-laporan-langsung" style="width:100%; height:360px; border:1px solid #ddd; border-radius:4px; z-index:1;"></div>
+                                </div>
+                            </div>
                         @endif
                         <div class="row">
                             <div class="col-md-4 mb-3">
@@ -770,6 +783,43 @@
                 pointer-events: none;
             }
         </style>
+        @if ($laporanKegiatan->isDarurat())
+            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+            <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.css" />
+            <style>
+                .leaflet-control-locate {
+                    position: relative;
+                    background-color: #fff;
+                    border-radius: 4px;
+                    box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+                    transition: background-color 0.2s ease;
+                }
+                .leaflet-control-locate:hover {
+                    background-color: #f4f4f4;
+                }
+                .leaflet-control-locate .locate-tooltip {
+                    visibility: hidden;
+                    opacity: 0;
+                    position: absolute;
+                    top: 50%;
+                    left: 40px;
+                    transform: translateY(-50%);
+                    background-color: rgba(30, 41, 59, 0.9);
+                    color: #fff;
+                    padding: 4px 8px;
+                    border-radius: 4px;
+                    font-size: 11px;
+                    white-space: nowrap;
+                    pointer-events: none;
+                    transition: opacity 0.2s ease, visibility 0.2s ease;
+                    z-index: 1000;
+                }
+                .leaflet-control-locate:hover .locate-tooltip {
+                    visibility: visible;
+                    opacity: 1;
+                }
+            </style>
+        @endif
     @endpush
 
     @push('scripts')
@@ -856,7 +906,9 @@
                             const judul = (document.querySelector('input[name="judul_kegiatan"]')?.value || '').trim();
                             const lokasi = (document.querySelector('input[name="lokasi_kegiatan"]')?.value || '')
                                 .trim();
-                            if (!judul || !lokasi) return false;
+                            const lat = (document.querySelector('input[name="lat"]')?.value || '').trim();
+                            const lng = (document.querySelector('input[name="lng"]')?.value || '').trim();
+                            if (!judul || !lokasi || !lat || !lng) return false;
                         }
 
                         const tglMulai = (document.querySelector('input[name="realisasi_tanggal_mulai"]')?.value || '')
@@ -1583,5 +1635,200 @@
                 initializeSummernoteEditors();
             }
         </script>
+
+        @if ($laporanKegiatan->isDarurat())
+            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+            <script src="https://unpkg.com/leaflet-control-geocoder@2.4.0/dist/Control.Geocoder.js"></script>
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    const mapContainer = document.getElementById('map-laporan-langsung');
+                    if (!mapContainer) return;
+
+                    let defaultLat = {{ $laporanKegiatan->lat ?: -1.8465 }};
+                    let defaultLng = {{ $laporanKegiatan->lng ?: 109.9714 }};
+
+                    window.mapLaporan = L.map('map-laporan-langsung', {
+                        minZoom: 2,
+                        maxZoom: 20,
+                        worldCopyJump: true
+                    }).setView([defaultLat, defaultLng], {{ ($laporanKegiatan->lat && $laporanKegiatan->lng) ? 15 : 12 }});
+
+                    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        minZoom: 2,
+                        maxZoom: 19,
+                        attribution: '&copy; OpenStreetMap contributors'
+                    });
+
+                    const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                        minZoom: 2,
+                        maxZoom: 20,
+                        attribution: '&copy; Google Maps'
+                    });
+
+                    osmLayer.addTo(window.mapLaporan);
+
+                    const baseMaps = {
+                        "Peta Standar": osmLayer,
+                        "Satelit": googleHybrid
+                    };
+                    L.control.layers(baseMaps, null, { position: 'topright' }).addTo(window.mapLaporan);
+
+                    let pickMarker = null;
+
+                    function updateLatLngInputs(lat, lng) {
+                        const latInput = document.getElementById('location_lat');
+                        const lngInput = document.getElementById('location_lng');
+                        if (latInput) latInput.value = lat.toFixed(6);
+                        if (lngInput) lngInput.value = lng.toFixed(6);
+                        if (window.scheduleUpdateProgress) window.scheduleUpdateProgress();
+                    }
+
+                    function createOrMoveMarker(latlng, autoCenter = false) {
+                        if (pickMarker) {
+                            pickMarker.setLatLng(latlng);
+                        } else {
+                            pickMarker = L.marker(latlng, {
+                                draggable: true
+                            }).addTo(window.mapLaporan);
+                            pickMarker.on('dragend', function(e) {
+                                const pos = e.target.getLatLng();
+                                updateLatLngInputs(pos.lat, pos.lng);
+                            });
+                        }
+                        if (autoCenter) {
+                            window.mapLaporan.setView(latlng, 15);
+                        }
+                        updateLatLngInputs(latlng.lat, latlng.lng);
+                    }
+
+                    function showLocationToast(icon, title) {
+                        if (typeof Swal !== 'undefined') {
+                            const Toast = Swal.mixin({
+                                toast: true,
+                                position: 'top-end',
+                                showConfirmButton: false,
+                                timer: 3000,
+                                timerProgressBar: true
+                            });
+                            Toast.fire({ icon: icon, title: title });
+                        }
+                    }
+
+                    function getUserLocation(isUserClick = false) {
+                        const locateIcon = document.getElementById('locate-icon');
+                        if (locateIcon) {
+                            locateIcon.className = 'fas fa-spinner fa-spin text-primary';
+                        }
+
+                        function resetIcon() {
+                            const icon = document.getElementById('locate-icon');
+                            if (icon) {
+                                icon.className = 'fas fa-map-marker-alt text-danger';
+                            }
+                        }
+
+                        if (!navigator.geolocation) {
+                            resetIcon();
+                            if (isUserClick) {
+                                showLocationToast('warning', 'Browser Anda tidak mendukung deteksi lokasi GPS.');
+                            }
+                            return;
+                        }
+
+                        navigator.geolocation.getCurrentPosition(
+                            function(position) {
+                                const userLatLng = {
+                                    lat: position.coords.latitude,
+                                    lng: position.coords.longitude
+                                };
+                                createOrMoveMarker(userLatLng, true);
+                                resetIcon();
+
+                                if (isUserClick) {
+                                    showLocationToast('success', 'Lokasi Anda berhasil ditemukan!');
+                                }
+                            },
+                            function(error) {
+                                resetIcon();
+                                if (isUserClick) {
+                                    let msg = 'Tidak dapat mendeteksi sinyal GPS perangkat. Silakan klik langsung pada peta atau gunakan kotak pencarian.';
+                                    if (error.code === error.PERMISSION_DENIED) {
+                                        msg = 'Izin akses lokasi di browser ditolak. Mohon izinkan akses lokasi pada setelan browser Anda.';
+                                    }
+                                    showLocationToast('warning', msg);
+                                }
+                            },
+                            {
+                                enableHighAccuracy: true,
+                                timeout: 10000,
+                                maximumAge: 30000
+                            }
+                        );
+                    }
+
+                    const LocationControl = L.Control.extend({
+                        options: { position: 'topleft' },
+                        onAdd: function(map) {
+                            const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+                            const btn = L.DomUtil.create('a', 'leaflet-control-locate', container);
+                            btn.id = 'btn-locate-user';
+                            btn.href = '#';
+                            btn.title = 'Gunakan lokasi saya';
+                            btn.setAttribute('role', 'button');
+                            btn.setAttribute('aria-label', 'Gunakan lokasi saya');
+                            btn.style.width = '30px';
+                            btn.style.height = '30px';
+                            btn.style.lineHeight = '30px';
+                            btn.style.textAlign = 'center';
+                            btn.style.display = 'block';
+                            btn.style.cursor = 'pointer';
+                            btn.innerHTML = '<i class="fas fa-map-marker-alt text-danger" id="locate-icon" style="font-size: 15px;"></i><span class="locate-tooltip">Gunakan lokasi saya</span>';
+
+                            L.DomEvent.disableClickPropagation(container);
+                            L.DomEvent.on(btn, 'click', function(e) {
+                                L.DomEvent.preventDefault(e);
+                                getUserLocation(true);
+                            });
+
+                            return container;
+                        }
+                    });
+                    window.mapLaporan.addControl(new LocationControl());
+
+                    let oldLat = document.getElementById('location_lat')?.value;
+                    let oldLng = document.getElementById('location_lng')?.value;
+                    if (oldLat && oldLng) {
+                        let oldLatLng = {
+                            lat: parseFloat(oldLat),
+                            lng: parseFloat(oldLng)
+                        };
+                        window.mapLaporan.setView(oldLatLng, 15);
+                        createOrMoveMarker(oldLatLng);
+                    } else {
+                        getUserLocation(false);
+                    }
+
+                    window.mapLaporan.on('click', function(e) {
+                        createOrMoveMarker(e.latlng);
+                    });
+
+                    L.Control.geocoder({
+                        geocoder: L.Control.Geocoder.arcgis(),
+                        defaultMarkGeocode: false,
+                        placeholder: "Cari desa, pulau, pantai...",
+                    })
+                    .on('markgeocode', function(e) {
+                        const center = e.geocode.center;
+                        window.mapLaporan.fitBounds(e.geocode.bbox);
+                        createOrMoveMarker(center);
+                    })
+                    .addTo(window.mapLaporan);
+
+                    setTimeout(function() {
+                        if (window.mapLaporan) window.mapLaporan.invalidateSize();
+                    }, 350);
+                });
+            </script>
+        @endif
     @endpush
 @endsection

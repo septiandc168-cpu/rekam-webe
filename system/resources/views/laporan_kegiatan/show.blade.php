@@ -198,6 +198,9 @@
                             if (empty(trim($laporanKegiatan->lokasi_kegiatan ?? ''))) {
                                 $missingFieldsShow[] = 'Lokasi Kegiatan';
                             }
+                            if (empty($laporanKegiatan->lat) || empty($laporanKegiatan->lng)) {
+                                $missingFieldsShow[] = 'Titik Koordinat Lokasi (Peta)';
+                            }
                             if (empty($laporanKegiatan->realisasi_tanggal_mulai)) {
                                 $missingFieldsShow[] = 'Tanggal Mulai';
                             }
@@ -831,6 +834,31 @@
 
             <!-- Kolom Kanan: Dokumen & Foto -->
             <div class="col-md-4">
+                @php
+                    $showLat = $laporanKegiatan->lat ?: ($laporanKegiatan->rencanaKegiatan ? $laporanKegiatan->rencanaKegiatan->lat : null);
+                    $showLng = $laporanKegiatan->lng ?: ($laporanKegiatan->rencanaKegiatan ? $laporanKegiatan->rencanaKegiatan->lng : null);
+                    $showLokasiNama = $laporanKegiatan->isDarurat() ? ($laporanKegiatan->lokasi_kegiatan ?: '-') : ($laporanKegiatan->rencanaKegiatan->desa ?? ($laporanKegiatan->lokasi_kegiatan ?: '-'));
+                @endphp
+
+                @if ($showLat && $showLng)
+                    <!-- Peta Titik Lokasi -->
+                    <div class="card shadow-sm mb-3">
+                        <div class="card-header bg-white py-2 px-3">
+                            <h6 class="fw-bold text-dark mb-0"><i class="fas fa-map-marker-alt mr-1"></i> Titik Lokasi</h6>
+                        </div>
+                        <div class="card-body p-2">
+                            <div class="d-flex align-items-center mb-2 px-1">
+                                <i class="fas fa-map-pin text-navy mr-2" style="font-size:0.85rem;"></i>
+                                <div>
+                                    <small class="text-muted" style="font-size:0.72rem;">Lokasi</small>
+                                    <strong class="d-block" style="font-size:0.82rem;">{{ $showLokasiNama }}</strong>
+                                </div>
+                            </div>
+                            <div id="map-show-laporan" style="height: 180px; width: 100%; border-radius: 4px; border: 1px solid #ddd;"></div>
+                            <small class="text-muted d-block mt-1 text-center" style="font-size:0.7rem;">{{ $showLat }}, {{ $showLng }}</small>
+                        </div>
+                    </div>
+                @endif
 
                 <!-- Foto Kegiatan -->
                 <div class="card shadow-sm mb-3">
@@ -1126,5 +1154,37 @@
                 };
             }
         </script>
+        @if ($showLat && $showLng)
+            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    const mapEl = document.getElementById('map-show-laporan');
+                    if (!mapEl) return;
+                    const lat = {{ $showLat }};
+                    const lng = {{ $showLng }};
+                    const map = L.map('map-show-laporan', {
+                        center: [lat, lng],
+                        zoom: 15,
+                        minZoom: 2,
+                        maxZoom: 20,
+                        worldCopyJump: true,
+                        scrollWheelZoom: false
+                    });
+                    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        minZoom: 2,
+                        maxZoom: 19,
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(map);
+                    const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                        minZoom: 2,
+                        maxZoom: 20,
+                        attribution: '&copy; Google Maps'
+                    });
+                    L.control.layers({ "Peta Standar": osm, "Satelit": googleHybrid }, null, { position: 'topright' }).addTo(map);
+                    L.marker([lat, lng]).addTo(map).bindPopup("<div style='text-align:center;'><strong>Titik Lokasi</strong><br><small>" + @json($showLokasiNama) + "</small></div>").openPopup();
+                });
+            </script>
+        @endif
     @endpush
 @endsection

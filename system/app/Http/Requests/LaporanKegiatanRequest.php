@@ -104,6 +104,8 @@ class LaporanKegiatanRequest extends FormRequest
                     $rules['rencana_kegiatan_id'] = 'nullable';
                     $rules['judul_kegiatan'] = 'required|string|max:255';
                     $rules['lokasi_kegiatan'] = 'nullable|string|max:255';
+                    $rules['lat'] = 'nullable|numeric|between:-90,90';
+                    $rules['lng'] = 'nullable|numeric|between:-180,180';
                 } else {
                     $rules['rencana_kegiatan_id'] = 'required|exists:rencana_kegiatans,uuid';
                 }
@@ -112,6 +114,8 @@ class LaporanKegiatanRequest extends FormRequest
             if (in_array($this->method(), ['PUT', 'PATCH']) && $this->route('laporan_kegiatan') && $this->route('laporan_kegiatan')->isDarurat()) {
                 $rules['judul_kegiatan'] = 'required|string|max:255';
                 $rules['lokasi_kegiatan'] = 'nullable|string|max:255';
+                $rules['lat'] = 'nullable|numeric|between:-90,90';
+                $rules['lng'] = 'nullable|numeric|between:-180,180';
             }
 
             return $rules;
@@ -170,6 +174,8 @@ class LaporanKegiatanRequest extends FormRequest
                 $rules['rencana_kegiatan_id'] = 'nullable';
                 $rules['judul_kegiatan'] = 'required|string|max:255';
                 $rules['lokasi_kegiatan'] = 'required|string|max:255';
+                $rules['lat'] = 'required|numeric|between:-90,90';
+                $rules['lng'] = 'required|numeric|between:-180,180';
             } else {
                 $rules['rencana_kegiatan_id'] = 'required|exists:rencana_kegiatans,uuid';
             }
@@ -179,6 +185,8 @@ class LaporanKegiatanRequest extends FormRequest
         if (in_array($this->method(), ['PUT', 'PATCH']) && $this->route('laporan_kegiatan') && $this->route('laporan_kegiatan')->isDarurat()) {
             $rules['judul_kegiatan'] = 'required|string|max:255';
             $rules['lokasi_kegiatan'] = 'required|string|max:255';
+            $rules['lat'] = 'required|numeric|between:-90,90';
+            $rules['lng'] = 'required|numeric|between:-180,180';
         }
 
         return $rules;
@@ -245,6 +253,12 @@ class LaporanKegiatanRequest extends FormRequest
             'rencana_kegiatan_id.exists' => 'Rencana kegiatan tidak valid.',
             'judul_kegiatan.required' => 'Nama kegiatan wajib diisi untuk laporan langsung.',
             'lokasi_kegiatan.required' => 'Lokasi kegiatan wajib diisi untuk laporan langsung.',
+            'lat.required' => 'Titik koordinat (Latitude) pada peta wajib ditentukan.',
+            'lng.required' => 'Titik koordinat (Longitude) pada peta wajib ditentukan.',
+            'lat.numeric' => 'Format Latitude tidak valid.',
+            'lng.numeric' => 'Format Longitude tidak valid.',
+            'lat.between' => 'Titik Latitude di luar rentang valid.',
+            'lng.between' => 'Titik Longitude di luar rentang valid.',
         ];
     }
 
@@ -261,6 +275,8 @@ class LaporanKegiatanRequest extends FormRequest
         return [
             'judul_kegiatan' => 'Nama Kegiatan',
             'lokasi_kegiatan' => 'Lokasi Kegiatan',
+            'lat' => 'Latitude',
+            'lng' => 'Longitude',
             'deskripsi' => 'Deskripsi Kegiatan',
             'realisasi_tanggal_mulai' => $isLaporanLangsung ? 'Tanggal Mulai' : 'Realisasi Tanggal Mulai',
             'realisasi_tanggal_selesai' => $isLaporanLangsung ? 'Tanggal Selesai' : 'Realisasi Tanggal Selesai',

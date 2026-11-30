@@ -32,6 +32,8 @@ class LaporanKegiatan extends Model
         'rencana_kegiatan_id',
         'judul_kegiatan',
         'lokasi_kegiatan',
+        'lat',
+        'lng',
         'deskripsi',
         'realisasi_tanggal_mulai',
         'realisasi_tanggal_selesai',
