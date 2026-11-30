@@ -854,8 +854,17 @@
                                     <strong class="d-block" style="font-size:0.82rem;">{{ $showLokasiNama }}</strong>
                                 </div>
                             </div>
-                            <div id="map-show-laporan" style="height: 180px; width: 100%; border-radius: 4px; border: 1px solid #ddd;"></div>
-                            <small class="text-muted d-block mt-1 text-center" style="font-size:0.7rem;">{{ $showLat }}, {{ $showLng }}</small>
+                            <div id="map-show-laporan" style="height: 210px; width: 100%; border-radius: 4px; border: 1px solid #ddd;"></div>
+                            <div class="d-flex justify-content-between align-items-center mt-2 px-1">
+                                <small class="text-muted" style="font-size:0.7rem;">
+                                    <i class="fas fa-crosshairs mr-1"></i>{{ $showLat }}, {{ $showLng }}
+                                </small>
+                                <a href="https://www.google.com/maps?q={{ $showLat }},{{ $showLng }}" target="_blank"
+                                    rel="noopener noreferrer" class="btn btn-xs btn-outline-primary"
+                                    style="font-size:0.68rem; padding: 1px 6px; border-radius: 3px;">
+                                    <i class="fas fa-external-link-alt mr-1"></i>Google Maps
+                                </a>
+                            </div>
                         </div>
                     </div>
                 @endif
@@ -1169,8 +1178,13 @@
                         minZoom: 2,
                         maxZoom: 20,
                         worldCopyJump: true,
-                        scrollWheelZoom: false
+                        scrollWheelZoom: false,
+                        zoomControl: false
                     });
+
+                    // Pindahkan kontrol Zoom ke kiri bawah agar area atas leluasa untuk popup
+                    L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
                     const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                         minZoom: 2,
                         maxZoom: 19,
@@ -1181,8 +1195,29 @@
                         maxZoom: 20,
                         attribution: '&copy; Google Maps'
                     });
-                    L.control.layers({ "Peta Standar": osm, "Satelit": googleHybrid }, null, { position: 'topright' }).addTo(map);
-                    L.marker([lat, lng]).addTo(map).bindPopup("<div style='text-align:center;'><strong>Titik Lokasi</strong><br><small>" + @json($showLokasiNama) + "</small></div>").openPopup();
+                    L.control.layers({ "Peta": osm, "Satelit": googleHybrid }, null, { position: 'topright' }).addTo(map);
+
+                    const lokasiNama = @json($showLokasiNama);
+                    const popupHtml = `
+                        <div style="text-align: center; font-size: 11px; line-height: 1.35; padding: 2px 0;">
+                            <strong style="color: #1a365d; font-size: 11px; display: block; margin-bottom: 3px;">
+                                <i class="fas fa-map-marker-alt mr-1"></i> Titik Lokasi
+                            </strong>
+                            <span class="text-muted" style="word-break: break-word; display: block;">
+                                ${lokasiNama}
+                            </span>
+                        </div>
+                    `;
+
+                    L.marker([lat, lng])
+                        .addTo(map)
+                        .bindPopup(popupHtml, {
+                            maxWidth: 180,
+                            minWidth: 120,
+                            autoPan: true,
+                            autoPanPadding: [12, 12]
+                        })
+                        .openPopup();
                 });
             </script>
         @endif
