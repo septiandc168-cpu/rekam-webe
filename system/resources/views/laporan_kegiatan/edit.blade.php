@@ -147,7 +147,7 @@
                         <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center mx-auto mb-2 step-circle"
                             style="width: 40px; height: 40px; border: 4px solid #fff; font-weight: bold;">2</div>
                         <span
-                            class="fw-bold text-muted d-block step-text">{{ $laporanKegiatan->isDarurat() ? 'Hasil & Evaluasi' : 'Evaluasi' }}</span>
+                            class="fw-bold text-muted d-block step-text">{{ $laporanKegiatan->isDarurat() ? 'Rangkaian & Evaluasi' : 'Evaluasi' }}</span>
                     </div>
 
                     <div class="step-indicator text-center position-relative"
@@ -259,28 +259,25 @@
                                         gambaran umum, latar belakang, dan konteks kegiatan yang dilaksanakan.</small>
                                 </div>
                             </div>
+                        @else
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Rangkaian Kegiatan / Alur Acara <span
+                                            class="text-danger">*</span></label>
+                                    <textarea name="rangkaian_kegiatan" class="form-control summernote-editor" rows="4"
+                                        placeholder="Masukkan rangkaian kegiatan..." required>{!! old('rangkaian_kegiatan', $laporanKegiatan->rangkaian_kegiatan) !!}</textarea>
+                                    <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Uraikan
+                                        urutan acara dari awal hingga akhir, termasuk waktu dan kegiatan di setiap sesi.</small>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Profil Peserta <span class="text-danger">*</span></label>
+                                    <textarea name="profil_peserta" class="form-control summernote-editor" rows="3"
+                                        placeholder="Masukkan profil peserta..." required>{!! old('profil_peserta', $laporanKegiatan->profil_peserta) !!}</textarea>
+                                    <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Jelaskan
+                                        latar belakang peserta: profesi, asal daerah, rentang usia, atau kelompok sasaran.</small>
+                                </div>
+                            </div>
                         @endif
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Rangkaian Kegiatan / Alur Acara <span
-                                        class="text-danger">*</span></label>
-                                <textarea name="rangkaian_kegiatan" class="form-control summernote-editor" rows="4"
-                                    placeholder="Masukkan rangkaian kegiatan..." required>{!! old('rangkaian_kegiatan', $laporanKegiatan->rangkaian_kegiatan) !!}</textarea>
-                                <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Uraikan
-                                    urutan acara dari awal hingga akhir, termasuk waktu dan kegiatan di setiap sesi.</small>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Profil Peserta @if (!$laporanKegiatan->isDarurat())
-                                        <span class="text-danger">*</span>
-                                    @endif
-                                </label>
-                                <textarea name="profil_peserta" class="form-control summernote-editor" rows="3"
-                                    placeholder="Masukkan profil peserta..." {{ $laporanKegiatan->isDarurat() ? '' : 'required' }}>{!! old('profil_peserta', $laporanKegiatan->profil_peserta) !!}</textarea>
-                                <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Jelaskan
-                                    latar belakang peserta: profesi, asal daerah, rentang usia, atau kelompok
-                                    sasaran{{ $laporanKegiatan->isDarurat() ? ' (opsional).' : '.' }}</small>
-                            </div>
-                        </div>
                     </div>
                     @if ($laporanKegiatan->isDarurat())
                         <div class="card-footer bg-white clearfix">
@@ -364,11 +361,29 @@
                     <div class="card-header bg-white">
                         <h3 class="card-title fw-bold text-dark">
                             <i class="fas fa-clipboard-check mr-1"></i>
-                            {{ $laporanKegiatan->isDarurat() ? 'Hasil & Evaluasi Kegiatan' : 'Kendala dan Evaluasi' }}
+                            {{ $laporanKegiatan->isDarurat() ? 'Rangkaian, Hasil & Evaluasi Kegiatan' : 'Kendala dan Evaluasi' }}
                         </h3>
                     </div>
                     <div class="card-body">
                         @if ($laporanKegiatan->isDarurat())
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Rangkaian Kegiatan / Alur Acara <span
+                                            class="text-danger">*</span></label>
+                                    <textarea name="rangkaian_kegiatan" class="form-control summernote-editor" rows="4"
+                                        placeholder="Masukkan rangkaian kegiatan..." required>{!! old('rangkaian_kegiatan', $laporanKegiatan->rangkaian_kegiatan) !!}</textarea>
+                                    <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Uraikan
+                                        urutan acara dari awal hingga akhir, termasuk waktu dan kegiatan di setiap sesi.</small>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Profil Peserta</label>
+                                    <textarea name="profil_peserta" class="form-control summernote-editor" rows="3"
+                                        placeholder="Masukkan profil peserta (opsional)...">{!! old('profil_peserta', $laporanKegiatan->profil_peserta) !!}</textarea>
+                                    <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Jelaskan
+                                        latar belakang peserta: profesi, asal daerah, rentang usia, atau kelompok
+                                        sasaran (opsional).</small>
+                                </div>
+                            </div>
                             <div class="row">
                                 <div class="col-md-12 mb-3">
                                     <label class="form-label">Hasil yang Dicapai <span
@@ -924,7 +939,7 @@
                         }
 
                         const summernoteFields = isLangsung ?
-                            ['deskripsi', 'rangkaian_kegiatan'] :
+                            ['deskripsi'] :
                             ['rangkaian_kegiatan', 'profil_peserta', 'hasil_dicapai', 'output_nyata', 'dampak_awal'];
                         for (let name of summernoteFields) {
                             if (!isSummernoteFilled(`textarea[name="${name}"]`)) return false;
@@ -933,7 +948,7 @@
                     } else if (stepNum === 2) {
                         // Tahap 2: Evaluasi & Kendala
                         const summernoteFields = isLangsung ?
-                            ['hasil_dicapai', 'evaluasi_rekomendasi'] :
+                            ['rangkaian_kegiatan', 'hasil_dicapai', 'evaluasi_rekomendasi'] :
                             ['kendala', 'solusi', 'evaluasi_rekomendasi'];
                         for (let name of summernoteFields) {
                             if (!isSummernoteFilled(`textarea[name="${name}"]`)) return false;
