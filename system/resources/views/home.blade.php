@@ -288,7 +288,7 @@
                             <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
-                    <div class="modal-body p-3" id="kalender-modal-body" style="max-height: 70vh; overflow-y: auto;">
+                    <div class="modal-body p-3" id="kalender-modal-body" style="max-height: 70vh; overflow-y: auto; background-color: #f8fafc;">
                         <!-- Item list loaded dynamically via JS -->
                     </div>
                 </div>
@@ -398,6 +398,49 @@
             line-height: 1.4;
             word-break: break-word;
         }
+        /* Styling rapi untuk card pada modal detail kalender */
+        .calendar-modal-card {
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 10px !important;
+            overflow: hidden;
+        }
+        .calendar-modal-meta-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .calendar-modal-meta-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            background-color: #f1f5f9;
+            color: #001f3f;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+        .calendar-modal-meta-body {
+            flex: 1;
+            min-width: 0;
+        }
+        .calendar-modal-meta-label {
+            display: block;
+            font-size: 0.72rem;
+            color: #64748b;
+            line-height: 1.25;
+            margin-bottom: 2px;
+        }
+        .calendar-modal-meta-value {
+            display: block;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #1e293b;
+            line-height: 1.4;
+            word-break: break-word;
+        }
     </style>
 @endpush
 
@@ -421,6 +464,15 @@
                 var bootstrapTooltip = $.fn.tooltip.noConflict();
                 $.fn.bootstrapTooltip = bootstrapTooltip;
             }
+
+            var escapeHtml = function(str) {
+                return String(str ?? '-')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            };
 
             // === Chart.js: Realisasi Kegiatan per Bulan (Rekomendasi 1) ===
             var ctx = document.getElementById('chartKegiatan').getContext('2d');
@@ -544,26 +596,54 @@
 
                     $('#kalender-modal-title').html('<i class="fas fa-calendar-day mr-2"></i> Kegiatan Tanggal ' + props.date_formatted);
                     
-                    var html = '';
-                    props.items.forEach(function(item, idx) {
-                        html += '<div class="card mb-3 shadow-sm border-0" style="border-radius: 8px; overflow: hidden;">';
-                        html += '  <div class="card-body p-3 bg-white">';
-                        html += '    <div class="d-flex justify-content-between align-items-start mb-2">';
-                        html += '      <h6 class="fw-bold text-dark mb-0" style="font-size: 0.95rem;">' + item.nama_kegiatan + '</h6>';
-                        html += '      <span style="background:#def7ec; color:#03543f; padding: 2px 8px; border-radius: 4px; font-size: 0.68rem; font-weight: 600; display: inline-block;">Disetujui</span>';
-                        html += '    </div>';
-                        html += '    <div class="row text-muted text-sm mt-2 g-2">';
-                        html += '      <div class="col-md-6 mb-1"><i class="fas fa-user text-navy mr-1"></i> PJ: <strong>' + item.penanggung_jawab + '</strong></div>';
-                        html += '      <div class="col-md-6 mb-1"><i class="fas fa-map-marker-alt text-navy mr-1"></i> Lokasi: <strong>' + item.desa + '</strong></div>';
-                        html += '      <div class="col-md-6 mb-1"><i class="fas fa-tag text-navy mr-1"></i> Jenis: <strong>' + item.jenis + '</strong></div>';
-                        html += '      <div class="col-md-6 mb-1"><i class="fas fa-calendar-alt text-navy mr-1"></i> Tanggal: <strong>' + item.tanggal_mulai + (item.tanggal_mulai !== item.tanggal_selesai ? ' - ' + item.tanggal_selesai : '') + '</strong></div>';
-                        html += '    </div>';
-                        html += '    <div class="text-right mt-2 pt-2 border-top">';
-                        html += '      <a href="' + item.url + '" class="btn btn-sm bg-navy text-white shadow-sm"><i class="fas fa-external-link-alt mr-1"></i> Lihat Detail Rencana</a>';
-                        html += '    </div>';
-                        html += '  </div>';
-                        html += '</div>';
-                    });
+                    var html = props.items.map(function(item, idx) {
+                        var cardMargin = idx === props.items.length - 1 ? 'mb-0' : 'mb-3';
+                        var tanggalText = item.tanggal_mulai + (item.tanggal_mulai !== item.tanggal_selesai ? ' - ' + item.tanggal_selesai : '');
+                        var metaItems = [
+                            { icon: 'fas fa-user', label: 'Penanggung Jawab', value: item.penanggung_jawab },
+                            { icon: 'fas fa-map-marker-alt', label: 'Lokasi', value: item.desa },
+                            { icon: 'fas fa-tag', label: 'Jenis Kegiatan', value: item.jenis },
+                            { icon: 'fas fa-calendar-alt', label: 'Tanggal Pelaksanaan', value: tanggalText }
+                        ];
+                        var metaHtml = metaItems.map(function(m) {
+                            return `
+                                <div class="col-md-6 mb-3">
+                                    <div class="calendar-modal-meta-item">
+                                        <div class="calendar-modal-meta-icon">
+                                            <i class="${m.icon}"></i>
+                                        </div>
+                                        <div class="calendar-modal-meta-body">
+                                            <span class="calendar-modal-meta-label">${m.label}</span>
+                                            <span class="calendar-modal-meta-value">${escapeHtml(m.value)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('');
+
+                        return `
+                            <div class="card ${cardMargin} shadow-sm calendar-modal-card">
+                                <div class="card-body p-3 bg-white">
+                                    <div class="d-flex justify-content-between align-items-start pb-2 mb-3 border-bottom">
+                                        <h6 class="font-weight-bold text-dark mb-0 pr-2" style="font-size: 0.98rem; line-height: 1.4; word-break: break-word;">
+                                            ${escapeHtml(item.nama_kegiatan)}
+                                        </h6>
+                                        <span class="flex-shrink-0" style="background:#def7ec; color:#03543f; padding: 3px 10px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; display: inline-block;">
+                                            Disetujui
+                                        </span>
+                                    </div>
+                                    <div class="row mb-n2">
+                                        ${metaHtml}
+                                    </div>
+                                    <div class="text-right mt-3 pt-2 border-top">
+                                        <a href="${item.url}" class="btn btn-sm bg-navy text-white shadow-sm px-3" style="border-radius: 6px; font-weight: 600; font-size: 0.78rem;">
+                                            <i class="fas fa-external-link-alt mr-1"></i> Lihat Detail Rencana
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
 
                     $('#kalender-modal-body').html(html);
                     $('#modal-detail-kalender').modal('show');
@@ -670,34 +750,26 @@
                         'selesai': 'background:#e2e8f0; color:#334155;'
                     };
                     var activeStyle = statusStyles[item.status] || 'background:#f1f3f5; color:#495057;';
-                    var escapePopupText = function(str) {
-                        return String(str ?? '-')
-                            .replace(/&/g, '&amp;')
-                            .replace(/</g, '&lt;')
-                            .replace(/>/g, '&gt;')
-                            .replace(/"/g, '&quot;')
-                            .replace(/'/g, '&#39;');
-                    };
                     var popupContent = `
                         <div class="map-popup-card">
                             <div class="map-popup-header">
-                                <h6 class="map-popup-title">${escapePopupText(item.nama)}</h6>
+                                <h6 class="map-popup-title">${escapeHtml(item.nama)}</h6>
                                 <span style="${activeStyle} padding: 2px 8px; border-radius: 4px; font-size: 0.68rem; font-weight: 600; display: inline-block; text-transform: capitalize;">
-                                    ${escapePopupText((item.status || '').replace('_', ' '))}
+                                    ${escapeHtml((item.status || '').replace('_', ' '))}
                                 </span>
                             </div>
                             <div class="map-popup-meta">
                                 <div class="map-popup-meta-item">
                                     <i class="fas fa-map-marker-alt text-navy"></i>
-                                    <span>${escapePopupText(item.desa)}</span>
+                                    <span>${escapeHtml(item.desa)}</span>
                                 </div>
                                 <div class="map-popup-meta-item">
                                     <i class="far fa-calendar-alt text-navy"></i>
-                                    <span>${escapePopupText(item.tanggal)}</span>
+                                    <span>${escapeHtml(item.tanggal)}</span>
                                 </div>
                                 <div class="map-popup-meta-item">
                                     <i class="fas fa-user-circle text-navy"></i>
-                                    <span>${escapePopupText(item.person)}</span>
+                                    <span>${escapeHtml(item.person)}</span>
                                 </div>
                             </div>
                             <a href="${item.url}" class="btn btn-sm bg-navy text-white btn-block shadow-sm d-flex align-items-center justify-content-center" style="border-radius: 20px; font-size: 0.76rem; font-weight: 600; padding: 6px 12px; gap: 6px;">
