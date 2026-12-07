@@ -338,18 +338,18 @@
         /* Styling rapi untuk bubble popup peta dashboard */
         #leafletMap .leaflet-popup-content-wrapper {
             border-radius: 10px;
-            padding: 0;
+            padding: 16px 18px !important;
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
         }
         #leafletMap .leaflet-popup-content {
-            margin: 14px 16px !important;
+            margin: 0 !important;
             width: 245px !important;
             font-size: 0.8rem;
             line-height: 1.4;
         }
         #leafletMap .leaflet-popup-close-button {
-            top: 8px;
-            right: 8px;
+            top: 10px;
+            right: 10px;
             width: 22px;
             height: 22px;
             line-height: 22px;
@@ -361,8 +361,8 @@
         }
         .map-popup-card .map-popup-header {
             padding-right: 18px;
-            padding-bottom: 8px;
-            margin-bottom: 9px;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
             border-bottom: 1px solid #e2e8f0;
         }
         .map-popup-card .map-popup-title {
@@ -370,6 +370,7 @@
             font-weight: 700;
             color: #1e293b;
             line-height: 1.35;
+            margin-top: 0;
             margin-bottom: 5px;
             word-break: break-word;
         }
