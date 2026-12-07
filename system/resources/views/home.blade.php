@@ -335,6 +335,68 @@
             background-color: #e9ecef !important;
             color: #001f3f !important;
         }
+        /* Styling rapi untuk bubble popup peta dashboard */
+        #leafletMap .leaflet-popup-content-wrapper {
+            border-radius: 10px;
+            padding: 0;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+        }
+        #leafletMap .leaflet-popup-content {
+            margin: 14px 16px !important;
+            width: 245px !important;
+            font-size: 0.8rem;
+            line-height: 1.4;
+        }
+        #leafletMap .leaflet-popup-close-button {
+            top: 8px;
+            right: 8px;
+            width: 22px;
+            height: 22px;
+            line-height: 22px;
+            font-size: 16px;
+            color: #64748b;
+        }
+        #leafletMap .leaflet-popup-close-button:hover {
+            color: #0f172a;
+        }
+        .map-popup-card .map-popup-header {
+            padding-right: 18px;
+            padding-bottom: 8px;
+            margin-bottom: 9px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .map-popup-card .map-popup-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.35;
+            margin-bottom: 5px;
+            word-break: break-word;
+        }
+        .map-popup-card .map-popup-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 12px;
+            font-size: 0.78rem;
+            color: #475569;
+        }
+        .map-popup-card .map-popup-meta-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .map-popup-card .map-popup-meta-item i {
+            width: 14px;
+            text-align: center;
+            margin-top: 3px;
+            flex-shrink: 0;
+        }
+        .map-popup-card .map-popup-meta-item span {
+            flex: 1;
+            line-height: 1.4;
+            word-break: break-word;
+        }
     </style>
 @endpush
 
@@ -607,27 +669,45 @@
                         'selesai': 'background:#e2e8f0; color:#334155;'
                     };
                     var activeStyle = statusStyles[item.status] || 'background:#f1f3f5; color:#495057;';
-                                        var popupContent = `
-                        <div style="min-width: 220px; padding-top: 5px; font-size: 0.8rem;">
-                            <h6 class="font-weight-bold mb-1 text-dark" style="line-height: 1.3; font-size: 0.88rem;">${item.nama}</h6>
-                            <div class="mb-2">
+                    var escapePopupText = function(str) {
+                        return String(str ?? '-')
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;')
+                            .replace(/'/g, '&#39;');
+                    };
+                    var popupContent = `
+                        <div class="map-popup-card">
+                            <div class="map-popup-header">
+                                <h6 class="map-popup-title">${escapePopupText(item.nama)}</h6>
                                 <span style="${activeStyle} padding: 2px 8px; border-radius: 4px; font-size: 0.68rem; font-weight: 600; display: inline-block; text-transform: capitalize;">
-                                    ${item.status.replace('_', ' ')}
+                                    ${escapePopupText((item.status || '').replace('_', ' '))}
                                 </span>
                             </div>
-                            
-                            <ul class="list-unstyled text-muted mb-3" style="font-size: 0.78rem;">
-                                <li class="mb-1"><i class="fas fa-map-marker-alt text-navy mr-2" style="width: 15px; text-align: center;"></i> ${item.desa}</li>
-                                <li class="mb-1"><i class="far fa-calendar-alt text-navy mr-2" style="width: 15px; text-align: center;"></i> ${item.tanggal}</li>
-                                <li><i class="fas fa-user-circle text-navy mr-2" style="width: 15px; text-align: center;"></i> ${item.person}</li>
-                            </ul>
- 
-                            <a href="${item.url}" class="btn btn-sm bg-navy text-white btn-block shadow-sm" style="border-radius: 20px; font-size: 0.75rem;">
-                                <i class="fas fa-search mr-1"></i> Lihat Detail
+                            <div class="map-popup-meta">
+                                <div class="map-popup-meta-item">
+                                    <i class="fas fa-map-marker-alt text-navy"></i>
+                                    <span>${escapePopupText(item.desa)}</span>
+                                </div>
+                                <div class="map-popup-meta-item">
+                                    <i class="far fa-calendar-alt text-navy"></i>
+                                    <span>${escapePopupText(item.tanggal)}</span>
+                                </div>
+                                <div class="map-popup-meta-item">
+                                    <i class="fas fa-user-circle text-navy"></i>
+                                    <span>${escapePopupText(item.person)}</span>
+                                </div>
+                            </div>
+                            <a href="${item.url}" class="btn btn-sm bg-navy text-white btn-block shadow-sm d-flex align-items-center justify-content-center" style="border-radius: 20px; font-size: 0.76rem; font-weight: 600; padding: 6px 12px; gap: 6px;">
+                                <i class="fas fa-search"></i> Lihat Detail
                             </a>
                         </div>
                     `;
-                    marker.bindPopup(popupContent);
+                    marker.bindPopup(popupContent, {
+                        maxWidth: 290,
+                        minWidth: 250
+                    });
                     bounds.push([item.lat, item.lng]);
                     
                     // Simpan objek marker di dalam item untuk keperluan filter
