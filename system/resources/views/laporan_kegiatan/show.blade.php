@@ -835,16 +835,28 @@
             <!-- Kolom Kanan: Dokumen & Foto -->
             <div class="col-md-4">
                 @php
-                    $showLat = $laporanKegiatan->lat ?: ($laporanKegiatan->rencanaKegiatan ? $laporanKegiatan->rencanaKegiatan->lat : null);
-                    $showLng = $laporanKegiatan->lng ?: ($laporanKegiatan->rencanaKegiatan ? $laporanKegiatan->rencanaKegiatan->lng : null);
-                    $showLokasiNama = $laporanKegiatan->isDarurat() ? ($laporanKegiatan->lokasi_kegiatan ?: '-') : ($laporanKegiatan->rencanaKegiatan->desa ?? ($laporanKegiatan->lokasi_kegiatan ?: '-'));
+                    $showLat =
+                        $laporanKegiatan->lat ?:
+                        ($laporanKegiatan->rencanaKegiatan
+                            ? $laporanKegiatan->rencanaKegiatan->lat
+                            : null);
+                    $showLng =
+                        $laporanKegiatan->lng ?:
+                        ($laporanKegiatan->rencanaKegiatan
+                            ? $laporanKegiatan->rencanaKegiatan->lng
+                            : null);
+                    $showLokasiNama = $laporanKegiatan->isDarurat()
+                        ? ($laporanKegiatan->lokasi_kegiatan ?:
+                        '-')
+                        : $laporanKegiatan->rencanaKegiatan->desa ?? ($laporanKegiatan->lokasi_kegiatan ?: '-');
                 @endphp
 
                 @if ($showLat && $showLng)
                     <!-- Peta Titik Lokasi -->
                     <div class="card shadow-sm mb-3">
                         <div class="card-header bg-white py-2 px-3">
-                            <h6 class="fw-bold text-dark mb-0"><i class="fas fa-map-marker-alt mr-1"></i> Titik Lokasi</h6>
+                            <h6 class="fw-bold text-dark mb-0"><i class="fas fa-map-marker-alt mr-1"></i> Titik Lokasi
+                            </h6>
                         </div>
                         <div class="card-body p-2">
                             <div class="d-flex align-items-center mb-2 px-1">
@@ -854,7 +866,8 @@
                                     <strong class="d-block" style="font-size:0.82rem;">{{ $showLokasiNama }}</strong>
                                 </div>
                             </div>
-                            <div id="map-show-laporan" style="height: 210px; width: 100%; border-radius: 4px; border: 1px solid #ddd;"></div>
+                            <div id="map-show-laporan"
+                                style="height: 210px; width: 100%; border-radius: 4px; border: 1px solid #ddd;"></div>
                             <small class="text-muted d-block mt-1 text-center" style="font-size:0.7rem;">
                                 <i class="fas fa-crosshairs mr-1"></i>{{ $showLat }}, {{ $showLng }}
                             </small>
@@ -1172,11 +1185,8 @@
                         maxZoom: 20,
                         worldCopyJump: true,
                         scrollWheelZoom: false,
-                        zoomControl: false
+                        zoomControl: true
                     });
-
-                    // Pindahkan kontrol Zoom ke kiri bawah agar area atas leluasa untuk popup
-                    L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
                     const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                         minZoom: 2,
@@ -1188,29 +1198,14 @@
                         maxZoom: 20,
                         attribution: '&copy; Google Maps'
                     });
-                    L.control.layers({ "Peta": osm, "Satelit": googleHybrid }, null, { position: 'topright' }).addTo(map);
+                    L.control.layers({
+                        "Peta": osm,
+                        "Satelit": googleHybrid
+                    }, null, {
+                        position: 'topright'
+                    }).addTo(map);
 
-                    const lokasiNama = @json($showLokasiNama);
-                    const popupHtml = `
-                        <div style="text-align: center; font-size: 11px; line-height: 1.35; padding: 2px 0;">
-                            <strong style="color: #1a365d; font-size: 11px; display: block; margin-bottom: 3px;">
-                                <i class="fas fa-map-marker-alt mr-1"></i> Titik Lokasi
-                            </strong>
-                            <span class="text-muted" style="word-break: break-word; display: block;">
-                                ${lokasiNama}
-                            </span>
-                        </div>
-                    `;
-
-                    L.marker([lat, lng])
-                        .addTo(map)
-                        .bindPopup(popupHtml, {
-                            maxWidth: 180,
-                            minWidth: 120,
-                            autoPan: true,
-                            autoPanPadding: [12, 12]
-                        })
-                        .openPopup();
+                    L.marker([lat, lng]).addTo(map);
                 });
             </script>
         @endif
