@@ -4,15 +4,15 @@
 
 @section('content')
     <div class="card shadow-sm elevation-1 text-sm">
-        <div class="card-header bg-white">
+        <div class="card-header bg-white rencana-card-header">
             <h6 class="card-title fw-bold text-dark mt-1 mb-0" style="font-size: 0.95rem;">Data Rencana Kegiatan</h6>
-            <div class="card-tools">
-                @can('create', \App\Models\RencanaKegiatan::class)
+            @can('create', \App\Models\RencanaKegiatan::class)
+                <div class="card-tools">
                     <a href="{{ route('rencana_kegiatan.create') }}" class="btn bg-navy text-white btn-sm shadow-sm">
                         <i class="fas fa-plus mr-1"></i> Tambah Rencana Kegiatan
                     </a>
-                @endcan
-            </div>
+                </div>
+            @endcan
         </div>
 
         <div class="card-body border-bottom bg-light py-2 px-3">
@@ -332,6 +332,26 @@
 
             .d-flex.align-items-center.justify-content-between>div:first-child {
                 margin-bottom: 1rem;
+            }
+        }
+
+        /* Pindahkan tombol Tambah Rencana Kegiatan ke bawah judul pada tampilan mobile */
+        @media (max-width: 767.98px) {
+            .rencana-card-header .card-title {
+                float: none;
+                display: block;
+                margin-top: 0 !important;
+            }
+
+            .rencana-card-header .card-tools {
+                float: none;
+                display: block;
+                margin-right: 0;
+                margin-top: 0.625rem;
+            }
+
+            .rencana-card-header .card-tools .btn {
+                width: 100%;
             }
         }
     </style>
