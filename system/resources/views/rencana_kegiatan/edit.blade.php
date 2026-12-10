@@ -133,7 +133,7 @@
             <!-- WIZARD PROGRESS BAR -->
             <div class="row mb-5 mt-2">
                 <div class="col-12">
-                    <div class="d-flex justify-content-between align-items-center position-relative">
+                    <div class="d-flex justify-content-between align-items-center position-relative wizard-steps-row">
                         <div class="progress position-absolute"
                             style="height: 4px; top: 20px; left: 10%; right: 10%; z-index: 1;">
                             <div class="progress-bar bg-success" id="wizard-progress" role="progressbar" style="width: 0%;"
@@ -253,7 +253,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer bg-white clearfix">
+                    <div class="card-footer bg-white clearfix wizard-card-footer">
                         <a href="{{ route('rencana_kegiatan.show', $rencana_kegiatan) }}"
                             class="btn btn-secondary text-white float-left"><i class="fas fa-times mr-1"></i> Batal</a>
                         <div class="float-right d-flex">
@@ -345,7 +345,7 @@
                         <div class="mb-3" id="map-create"
                             style="width:100%; height:400px; border:1px solid #ddd; border-radius:4px;"></div>
                     </div>
-                    <div class="card-footer bg-white clearfix">
+                    <div class="card-footer bg-white clearfix wizard-card-footer">
                         <button type="button" class="btn btn-secondary text-white btn-prev float-left"
                             data-prev="step-1"><i class="fas fa-arrow-left mr-1"></i> Sebelumnya</button>
                         <div class="float-right d-flex">
@@ -513,7 +513,7 @@
                             <div id="preview-dokumen" class="d-flex flex-column mt-2"></div>
                         </div>
                     </div>
-                    <div class="card-footer bg-white clearfix">
+                    <div class="card-footer bg-white clearfix wizard-card-footer">
                         <button type="button" class="btn btn-secondary text-white btn-prev float-left"
                             data-prev="step-2"><i class="fas fa-arrow-left mr-1"></i> Sebelumnya</button>
                         <div class="float-right d-flex">
@@ -960,6 +960,56 @@
                 background-color: #e9ecef;
             }
 
+            /* Penyesuaian step wizard & tombol aksi khusus tampilan mobile */
+            @media (max-width: 767.98px) {
+                .wizard-steps-row {
+                    align-items: flex-start !important;
+                }
+
+                .wizard-steps-row .progress {
+                    left: 16% !important;
+                    right: 16% !important;
+                    top: 18px !important;
+                }
+
+                .wizard-steps-row .step-indicator {
+                    padding: 0 4px;
+                }
+
+                .wizard-steps-row .step-text {
+                    font-size: 0.74rem;
+                    line-height: 1.25;
+                }
+
+                .wizard-card-footer {
+                    display: flex;
+                    flex-direction: column-reverse;
+                    gap: 8px;
+                }
+
+                .wizard-card-footer::after {
+                    display: none;
+                    content: none;
+                }
+
+                .wizard-card-footer > .float-left {
+                    float: none !important;
+                    width: 100%;
+                }
+
+                .wizard-card-footer > .float-right {
+                    float: none !important;
+                    width: 100%;
+                    flex-direction: column-reverse;
+                    gap: 8px;
+                }
+
+                .wizard-card-footer > .float-right .btn {
+                    width: 100%;
+                    margin-right: 0 !important;
+                }
+            }
+
             .note-editor .note-placeholder {
                 color: #6c757d !important;
                 font-style: normal !important;
@@ -974,9 +1024,11 @@
                 align-items: center;
                 justify-content: center;
             }
+
             .leaflet-control-locate:hover {
                 background-color: #f8f9fa !important;
             }
+
             .leaflet-control-locate .locate-tooltip {
                 display: none;
                 position: absolute;
@@ -991,10 +1043,11 @@
                 white-space: nowrap;
                 border: 1px solid #777;
                 border-radius: 3px;
-                box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
                 pointer-events: none;
                 z-index: 1000;
             }
+
             .leaflet-control-locate:hover .locate-tooltip {
                 display: block;
             }
@@ -1041,7 +1094,9 @@
                     "Peta Standar": osmLayer,
                     "Satelit": googleHybrid
                 };
-                L.control.layers(baseMaps, null, { position: 'topright' }).addTo(window.map);
+                L.control.layers(baseMaps, null, {
+                    position: 'topright'
+                }).addTo(window.map);
 
                 // Variabel Global Marker
                 let pickMarker = null;
@@ -1094,7 +1149,10 @@
                             timer: 3000,
                             timerProgressBar: true
                         });
-                        Toast.fire({ icon: icon, title: title });
+                        Toast.fire({
+                            icon: icon,
+                            title: title
+                        });
                     }
                 }
 
@@ -1136,14 +1194,15 @@
                         function(error) {
                             resetIcon();
                             if (isUserClick) {
-                                let msg = 'Tidak dapat mendeteksi sinyal GPS perangkat (terutama pada PC/Laptop). Silakan klik langsung pada peta atau gunakan kotak pencarian.';
+                                let msg =
+                                    'Tidak dapat mendeteksi sinyal GPS perangkat (terutama pada PC/Laptop). Silakan klik langsung pada peta atau gunakan kotak pencarian.';
                                 if (error.code === error.PERMISSION_DENIED) {
-                                    msg = 'Izin akses lokasi di browser ditolak. Mohon izinkan akses lokasi pada setelan browser Anda.';
+                                    msg =
+                                        'Izin akses lokasi di browser ditolak. Mohon izinkan akses lokasi pada setelan browser Anda.';
                                 }
                                 showLocationToast('warning', msg);
                             }
-                        },
-                        {
+                        }, {
                             enableHighAccuracy: true,
                             timeout: 10000,
                             maximumAge: 30000
@@ -1153,7 +1212,9 @@
 
                 // Custom Leaflet Control: Tombol "Gunakan lokasi saya"
                 const LocationControl = L.Control.extend({
-                    options: { position: 'topleft' },
+                    options: {
+                        position: 'topleft'
+                    },
                     onAdd: function(map) {
                         const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
                         const btn = L.DomUtil.create('a', 'leaflet-control-locate', container);
@@ -1168,7 +1229,8 @@
                         btn.style.textAlign = 'center';
                         btn.style.display = 'block';
                         btn.style.cursor = 'pointer';
-                        btn.innerHTML = '<i class="fas fa-map-marker-alt text-danger" id="locate-icon" style="font-size: 15px;"></i><span class="locate-tooltip">Gunakan lokasi saya</span>';
+                        btn.innerHTML =
+                            '<i class="fas fa-map-marker-alt text-danger" id="locate-icon" style="font-size: 15px;"></i><span class="locate-tooltip">Gunakan lokasi saya</span>';
 
                         L.DomEvent.disableClickPropagation(container);
                         L.DomEvent.on(btn, 'click', function(e) {
@@ -1324,7 +1386,8 @@
                             let curLat = document.getElementById('location_lat').value;
                             let curLng = document.getElementById('location_lng').value;
                             if (curLat && curLng) {
-                                window.map.setView([parseFloat(curLat), parseFloat(curLng)], window.map.getZoom() || 15);
+                                window.map.setView([parseFloat(curLat), parseFloat(curLng)], window.map
+                                    .getZoom() || 15);
                             } else if (typeof window.getUserLocation === 'function') {
                                 window.getUserLocation(false);
                             }
@@ -1441,7 +1504,7 @@
                         if (!namaKegiatan) {
                             alert(
                                 'Mohon isi Nama Kegiatan terlebih dahulu untuk menyimpan sebagai draft.'
-                                );
+                            );
                             showStep(0);
                             if (namaKegiatanInput) namaKegiatanInput.focus();
                             return false;
