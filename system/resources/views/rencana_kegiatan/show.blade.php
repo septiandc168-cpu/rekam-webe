@@ -149,6 +149,34 @@
             border: 1px solid #e2e8f0;
         }
 
+        /* Penyesuaian tombol aksi khusus tampilan mobile */
+        @media (max-width: 767.98px) {
+            .rencana-action-bar {
+                width: 100%;
+                gap: 8px;
+            }
+
+            .rencana-action-bar > a,
+            .rencana-action-bar > button,
+            .rencana-action-bar > form {
+                margin-right: 0 !important;
+                flex: 1 1 auto;
+            }
+
+            .rencana-action-bar > a,
+            .rencana-action-bar > button,
+            .rencana-action-bar > form > button {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                white-space: nowrap;
+            }
+
+            .rencana-action-bar > form > button {
+                width: 100%;
+            }
+        }
+
 @endpush
 
 @section('content')
@@ -165,7 +193,7 @@
             </div>
         </div>
         
-        <div class="d-flex align-items-center flex-wrap flex-shrink-0 mt-1 mt-lg-0">
+        <div class="d-flex align-items-center flex-wrap flex-shrink-0 mt-1 mt-lg-0 rencana-action-bar">
             @if(auth()->user()->role->role_name === 'admin' && in_array($rencana_kegiatan->status, [\App\Models\RencanaKegiatan::STATUS_DIAJUKAN, \App\Models\RencanaKegiatan::STATUS_DISETUJUI]))
                 @if($rencana_kegiatan->status === \App\Models\RencanaKegiatan::STATUS_DIAJUKAN)
                     <!-- Tombol Setujui Langsung -->
