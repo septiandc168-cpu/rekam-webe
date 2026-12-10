@@ -153,6 +153,34 @@
         .accordion-item-header.is-open .accordion-toggle-icon {
             transform: rotate(180deg);
         }
+
+        /* Penyesuaian tombol aksi khusus tampilan mobile */
+        @media (max-width: 767.98px) {
+            .laporan-action-bar {
+                width: 100%;
+                gap: 8px;
+            }
+
+            .laporan-action-bar > a,
+            .laporan-action-bar > button,
+            .laporan-action-bar > form {
+                margin-right: 0 !important;
+                flex: 1 1 auto;
+            }
+
+            .laporan-action-bar > a,
+            .laporan-action-bar > button,
+            .laporan-action-bar > form > button {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                white-space: nowrap;
+            }
+
+            .laporan-action-bar > form > button {
+                width: 100%;
+            }
+        }
     </style>
 @endpush
 
@@ -299,7 +327,7 @@
                 }
             @endphp
 
-            <div class="d-flex align-items-center flex-wrap flex-shrink-0 mt-1 mt-lg-0">
+            <div class="d-flex align-items-center flex-wrap flex-shrink-0 mt-1 mt-lg-0 laporan-action-bar">
                 @if (
                     $laporanKegiatan->status === \App\Models\LaporanKegiatan::STATUS_DIAJUKAN &&
                         auth()->user()->role->role_name === 'admin')
