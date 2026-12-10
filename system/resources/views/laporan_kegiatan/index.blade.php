@@ -377,26 +377,12 @@
                             <tr class="border-bottom">
                                 <td class="align-middle text-center text-muted">{{ $index + 1 }}</td>
                                 <td class="align-middle text-center">
-                                    <div class="d-inline-flex align-items-center" style="gap: 4px;">
-                                        <a class="btn btn-sm bg-navy text-white shadow-sm rounded"
-                                            style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;"
-                                            href="{{ route('laporan_kegiatan.show', $laporan) }}"
-                                            title="Lihat Detail & Verifikasi">
-                                            <i class="fas fa-info" style="font-size: 12px;"></i>
-                                        </a>
-                                        @can('delete', $laporan)
-                                            <form action="{{ route('laporan_kegiatan.destroy', $laporan) }}"
-                                                method="POST" class="d-inline m-0" data-confirm-delete="true">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger text-white shadow-sm rounded"
-                                                    style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;"
-                                                    title="Hapus Laporan Kegiatan">
-                                                    <i class="fas fa-trash" style="font-size: 12px;"></i>
-                                                </button>
-                                            </form>
-                                        @endcan
-                                    </div>
+                                    <a class="btn btn-sm bg-navy text-white shadow-sm rounded"
+                                        style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;"
+                                        href="{{ route('laporan_kegiatan.show', $laporan) }}"
+                                        title="Lihat Detail & Verifikasi">
+                                        <i class="fas fa-info" style="font-size: 12px;"></i>
+                                    </a>
                                 </td>
                                 <td class="align-middle py-3">
                                     <div class="text-wrap"
