@@ -124,15 +124,20 @@
                             </div>
                             <div class="row">
                                 <div class="col-md-12 mb-3">
-                                    <label class="form-label">Titik Koordinat Lokasi <span class="text-danger">*</span></label>
+                                    <label class="form-label">Titik Koordinat Lokasi <span
+                                            class="text-danger">*</span></label>
                                     <div class="input-group mb-2">
                                         <input type="text" id="location_lat" name="lat" class="form-control"
                                             placeholder="Latitude" value="{{ old('lat') }}" readonly required>
                                         <input type="text" id="location_lng" name="lng" class="form-control"
                                             placeholder="Longitude" value="{{ old('lng') }}" readonly required>
                                     </div>
-                                    <small class="text-muted d-block mb-2"><i class="fas fa-info-circle mr-1"></i>Tentukan titik lokasi kegiatan dengan mengklik langsung pada peta, menggunakan tombol GPS lokasi saya, atau kotak pencarian.</small>
-                                    <div id="map-laporan-langsung" style="width:100%; height:360px; border:1px solid #ddd; border-radius:4px; z-index:1;"></div>
+                                    <small class="text-muted d-block mb-2"><i class="fas fa-info-circle mr-1"></i>Tentukan
+                                        titik lokasi kegiatan dengan mengklik langsung pada peta, menggunakan tombol GPS
+                                        lokasi saya, atau kotak pencarian.</small>
+                                    <div id="map-laporan-langsung"
+                                        style="width:100%; height:360px; border:1px solid #ddd; border-radius:4px; z-index:1;">
+                                    </div>
                                 </div>
                             </div>
                         @endif
@@ -143,7 +148,8 @@
                                     <span class="text-danger">*</span></label>
                                 <input type="date" name="realisasi_tanggal_mulai" class="form-control" required
                                     value="{{ old('realisasi_tanggal_mulai') }}">
-                                <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Tanggal aktual
+                                <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Tanggal
+                                    aktual
                                     kegiatan mulai dilaksanakan di lapangan.</small>
                             </div>
                             <div class="col-md-4 mb-3">
@@ -164,8 +170,7 @@
                                 </label>
                                 <input type="number" name="realisasi_peserta" class="form-control"
                                     placeholder="{{ isset($isLaporanLangsung) && $isLaporanLangsung ? 'Masukkan jumlah peserta (opsional)...' : 'Masukkan realisasi jumlah peserta...' }}"
-                                    min="0"
-                                    {{ isset($isLaporanLangsung) && $isLaporanLangsung ? '' : 'required' }}
+                                    min="0" {{ isset($isLaporanLangsung) && $isLaporanLangsung ? '' : 'required' }}
                                     value="{{ old('realisasi_peserta') }}">
                                 <small class="text-muted d-block mt-1"><i
                                         class="fas fa-info-circle mr-1"></i>{{ isset($isLaporanLangsung) && $isLaporanLangsung ? 'Jumlah peserta yang mengikuti kegiatan (opsional).' : 'Jumlah peserta yang benar-benar hadir berdasarkan daftar hadir.' }}</small>
@@ -190,20 +195,22 @@
                                     <textarea name="rangkaian_kegiatan" class="form-control summernote-editor" rows="4"
                                         placeholder="Masukkan rangkaian kegiatan..." required>{!! old('rangkaian_kegiatan') !!}</textarea>
                                     <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Uraikan
-                                        urutan acara dari awal hingga akhir, termasuk waktu dan kegiatan di setiap sesi.</small>
+                                        urutan acara dari awal hingga akhir, termasuk waktu dan kegiatan di setiap
+                                        sesi.</small>
                                 </div>
                                 <div class="col-md-6 mb-3">
                                     <label class="form-label">Profil Peserta <span class="text-danger">*</span></label>
                                     <textarea name="profil_peserta" class="form-control summernote-editor" rows="3"
                                         placeholder="Masukkan profil peserta..." required>{!! old('profil_peserta') !!}</textarea>
                                     <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Jelaskan
-                                        latar belakang peserta: profesi, asal daerah, rentang usia, atau kelompok sasaran.</small>
+                                        latar belakang peserta: profesi, asal daerah, rentang usia, atau kelompok
+                                        sasaran.</small>
                                 </div>
                             </div>
                         @endif
                     </div>
                     @if (isset($isLaporanLangsung) && $isLaporanLangsung)
-                        <div class="card-footer bg-white clearfix">
+                        <div class="card-footer bg-white clearfix wizard-card-footer">
                             <a href="{{ route('laporan_kegiatan.index') }}"
                                 class="btn btn-secondary text-white float-left"><i class="fas fa-arrow-left mr-1"></i>
                                 Kembali</a>
@@ -257,7 +264,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="card-footer bg-white clearfix">
+                        <div class="card-footer bg-white clearfix wizard-card-footer">
                             <a href="{{ route('rencana_kegiatan.show', $rencanaKegiatan?->uuid ?? $rencanaKegiatan?->id) }}"
                                 class="btn btn-secondary text-white float-left"><i class="fas fa-arrow-left mr-1"></i>
                                 Kembali</a>
@@ -292,7 +299,8 @@
                                     <textarea name="rangkaian_kegiatan" class="form-control summernote-editor" rows="4"
                                         placeholder="Masukkan rangkaian kegiatan..." required>{!! old('rangkaian_kegiatan') !!}</textarea>
                                     <small class="text-muted d-block mt-1"><i class="fas fa-info-circle mr-1"></i>Uraikan
-                                        urutan acara dari awal hingga akhir, termasuk waktu dan kegiatan di setiap sesi.</small>
+                                        urutan acara dari awal hingga akhir, termasuk waktu dan kegiatan di setiap
+                                        sesi.</small>
                                 </div>
                                 <div class="col-md-6 mb-3">
                                     <label class="form-label">Profil Peserta</label>
@@ -353,7 +361,7 @@
                             </div>
                         @endif
                     </div>
-                    <div class="card-footer bg-white clearfix">
+                    <div class="card-footer bg-white clearfix wizard-card-footer">
                         <button type="button" class="btn btn-secondary text-white btn-prev float-left"
                             data-prev="step-1"><i class="fas fa-arrow-left mr-1"></i> Sebelumnya</button>
                         <div class="float-right d-flex">
@@ -471,7 +479,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="card-footer bg-white clearfix">
+                    <div class="card-footer bg-white clearfix wizard-card-footer">
                         <button type="button" class="btn btn-secondary text-white btn-prev float-left"
                             data-prev="step-2"><i class="fas fa-arrow-left mr-1"></i> Sebelumnya</button>
 
@@ -562,6 +570,37 @@
                 font-style: normal !important;
                 pointer-events: none;
             }
+
+            /* Penyesuaian tombol aksi form khusus tampilan mobile */
+            @media (max-width: 767.98px) {
+                .wizard-card-footer {
+                    display: flex;
+                    flex-direction: column-reverse;
+                    gap: 8px;
+                }
+
+                .wizard-card-footer::after {
+                    display: none;
+                    content: none;
+                }
+
+                .wizard-card-footer > .float-left {
+                    float: none !important;
+                    width: 100%;
+                }
+
+                .wizard-card-footer > .float-right {
+                    float: none !important;
+                    width: 100%;
+                    flex-direction: column-reverse;
+                    gap: 8px;
+                }
+
+                .wizard-card-footer > .float-right .btn {
+                    width: 100%;
+                    margin-right: 0 !important;
+                }
+            }
         </style>
         @if (isset($isLaporanLangsung) && $isLaporanLangsung)
             <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -571,12 +610,14 @@
                     position: relative;
                     background-color: #fff;
                     border-radius: 4px;
-                    box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+                    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
                     transition: background-color 0.2s ease;
                 }
+
                 .leaflet-control-locate:hover {
                     background-color: #f4f4f4;
                 }
+
                 .leaflet-control-locate .locate-tooltip {
                     visibility: hidden;
                     opacity: 0;
@@ -594,6 +635,7 @@
                     transition: opacity 0.2s ease, visibility 0.2s ease;
                     z-index: 1000;
                 }
+
                 .leaflet-control-locate:hover .locate-tooltip {
                     visibility: visible;
                     opacity: 1;
@@ -702,18 +744,18 @@
                             if (!peserta) return false;
                         }
 
-                        const summernoteFields = isLangsung ?
-                            ['deskripsi'] :
-                            ['rangkaian_kegiatan', 'profil_peserta', 'hasil_dicapai', 'output_nyata', 'dampak_awal'];
+                        const summernoteFields = isLangsung ? ['deskripsi'] : ['rangkaian_kegiatan', 'profil_peserta',
+                            'hasil_dicapai', 'output_nyata', 'dampak_awal'
+                        ];
                         for (let name of summernoteFields) {
                             if (!isSummernoteFilled(`textarea[name="${name}"]`)) return false;
                         }
                         return true;
                     } else if (stepNum === 2) {
                         // Tahap 2: Evaluasi & Kendala
-                        const summernoteFields = isLangsung ?
-                            ['rangkaian_kegiatan', 'hasil_dicapai', 'evaluasi_rekomendasi'] :
-                            ['kendala', 'solusi', 'evaluasi_rekomendasi'];
+                        const summernoteFields = isLangsung ? ['rangkaian_kegiatan', 'hasil_dicapai',
+                            'evaluasi_rekomendasi'
+                        ] : ['kendala', 'solusi', 'evaluasi_rekomendasi'];
                         for (let name of summernoteFields) {
                             if (!isSummernoteFilled(`textarea[name="${name}"]`)) return false;
                         }
@@ -1358,7 +1400,9 @@
                         "Peta Standar": osmLayer,
                         "Satelit": googleHybrid
                     };
-                    L.control.layers(baseMaps, null, { position: 'topright' }).addTo(window.mapLaporan);
+                    L.control.layers(baseMaps, null, {
+                        position: 'topright'
+                    }).addTo(window.mapLaporan);
 
                     let pickMarker = null;
 
@@ -1397,7 +1441,10 @@
                                 timer: 3000,
                                 timerProgressBar: true
                             });
-                            Toast.fire({ icon: icon, title: title });
+                            Toast.fire({
+                                icon: icon,
+                                title: title
+                            });
                         }
                     }
 
@@ -1438,14 +1485,15 @@
                             function(error) {
                                 resetIcon();
                                 if (isUserClick) {
-                                    let msg = 'Tidak dapat mendeteksi sinyal GPS perangkat. Silakan klik langsung pada peta atau gunakan kotak pencarian.';
+                                    let msg =
+                                        'Tidak dapat mendeteksi sinyal GPS perangkat. Silakan klik langsung pada peta atau gunakan kotak pencarian.';
                                     if (error.code === error.PERMISSION_DENIED) {
-                                        msg = 'Izin akses lokasi di browser ditolak. Mohon izinkan akses lokasi pada setelan browser Anda.';
+                                        msg =
+                                            'Izin akses lokasi di browser ditolak. Mohon izinkan akses lokasi pada setelan browser Anda.';
                                     }
                                     showLocationToast('warning', msg);
                                 }
-                            },
-                            {
+                            }, {
                                 enableHighAccuracy: true,
                                 timeout: 10000,
                                 maximumAge: 30000
@@ -1454,7 +1502,9 @@
                     }
 
                     const LocationControl = L.Control.extend({
-                        options: { position: 'topleft' },
+                        options: {
+                            position: 'topleft'
+                        },
                         onAdd: function(map) {
                             const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
                             const btn = L.DomUtil.create('a', 'leaflet-control-locate', container);
@@ -1469,7 +1519,8 @@
                             btn.style.textAlign = 'center';
                             btn.style.display = 'block';
                             btn.style.cursor = 'pointer';
-                            btn.innerHTML = '<i class="fas fa-map-marker-alt text-danger" id="locate-icon" style="font-size: 15px;"></i><span class="locate-tooltip">Gunakan lokasi saya</span>';
+                            btn.innerHTML =
+                                '<i class="fas fa-map-marker-alt text-danger" id="locate-icon" style="font-size: 15px;"></i><span class="locate-tooltip">Gunakan lokasi saya</span>';
 
                             L.DomEvent.disableClickPropagation(container);
                             L.DomEvent.on(btn, 'click', function(e) {
@@ -1500,16 +1551,16 @@
                     });
 
                     L.Control.geocoder({
-                        geocoder: L.Control.Geocoder.arcgis(),
-                        defaultMarkGeocode: false,
-                        placeholder: "Cari desa, pulau, pantai...",
-                    })
-                    .on('markgeocode', function(e) {
-                        const center = e.geocode.center;
-                        window.mapLaporan.fitBounds(e.geocode.bbox);
-                        createOrMoveMarker(center);
-                    })
-                    .addTo(window.mapLaporan);
+                            geocoder: L.Control.Geocoder.arcgis(),
+                            defaultMarkGeocode: false,
+                            placeholder: "Cari desa, pulau, pantai...",
+                        })
+                        .on('markgeocode', function(e) {
+                            const center = e.geocode.center;
+                            window.mapLaporan.fitBounds(e.geocode.bbox);
+                            createOrMoveMarker(center);
+                        })
+                        .addTo(window.mapLaporan);
 
                     setTimeout(function() {
                         if (window.mapLaporan) window.mapLaporan.invalidateSize();
