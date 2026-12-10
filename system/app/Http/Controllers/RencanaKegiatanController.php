@@ -962,102 +962,73 @@ class RencanaKegiatanController extends Controller
     // Method verifikasiLaporan dihapus (dead code — tidak memiliki route yang terdaftar
     // dan menggunakan STATUS_MENUNGGU_VERIFIKASI yang tidak terdefinisi di model).
 
-    public function destroy(RencanaKegiatan $rencana_kegiatan)
+    /**
+     * Helper: hapus file-file tersimpan pada storage disk public (mendukung format array maupun string JSON/path)
+     */
+    private function deleteStoredFiles($rawFiles): void
+    {
+        if (empty($rawFiles)) {
+            return;
+        }
+
+        $decoded = is_string($rawFiles) ? json_decode($rawFiles, true) : $rawFiles;
+        if (is_string($decoded)) {
+            $decoded = json_decode($decoded, true);
+        }
+
+        // Tangani single file path string (non-JSON)
+        if ($decoded === null && is_string($rawFiles)) {
+            if (Storage::disk('public')->exists($rawFiles)) {
+                Storage::disk('public')->delete($rawFiles);
+            }
+            return;
+        }
+
+        if (!is_array($decoded)) {
+            return;
+        }
+
+        // Tangani single file object associative array ['path' => ...]
+        if (isset($decoded['path'])) {
+            if (!empty($decoded['path']) && Storage::disk('public')->exists($decoded['path'])) {
+                Storage::disk('public')->delete($decoded['path']);
+            }
+            return;
+        }
+
+        foreach ($decoded as $item) {
+            $path = is_array($item) ? ($item['path'] ?? null) : (is_string($item) ? $item : null);
+            if ($path && Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+        }
+    }
+
+    public function destroy(Request $request, RencanaKegiatan $rencana_kegiatan)
     {
         // Check authorization
         $this->authorize('delete', $rencana_kegiatan);
 
         $user = auth()->user();
-        $isAdmin = $user->role->role_name === 'admin';
 
         // Simpan data untuk notifikasi sebelum dihapus
         $kegiatanUuid = $rencana_kegiatan->uuid;
         $kegiatanNama = $rencana_kegiatan->nama_kegiatan;
-
-        // remove files
-        // Hapus foto dengan format baru dan lama
-        if (!empty($rencana_kegiatan->foto)) {
-            // Pastikan foto adalah array, decode jika masih string
-            $fotos = is_string($rencana_kegiatan->foto) ? json_decode($rencana_kegiatan->foto, true) : $rencana_kegiatan->foto;
-
-            // Handle format JSON
-            if (is_string($fotos)) {
-                $fotos = json_decode($fotos, true);
-            }
-
-            if (is_array($fotos)) {
-                foreach ($fotos as $foto) {
-                    $path = null;
-
-                    // Handle format baru (array dengan path dan original_name)
-                    if (is_array($foto)) {
-                        $path = $foto['path'];
-                    }
-                    // Handle format lama (string path)
-                    elseif (is_string($foto)) {
-                        $path = $foto;
-                    }
-                    if ($path && Storage::disk('public')->exists($path)) {
-                        Storage::disk('public')->delete($path);
-                    }
-                }
-            }
-        }
-
-        // Hapus dokumen dengan format baru dan lama
-        if (!empty($rencana_kegiatan->dokumen)) {
-            // Pastikan dokumen adalah array, decode jika masih string
-            $dokumens = is_string($rencana_kegiatan->dokumen) ? json_decode($rencana_kegiatan->dokumen, true) : $rencana_kegiatan->dokumen;
-
-            // Handle format JSON
-            if (is_string($dokumens)) {
-                $dokumens = json_decode($dokumens, true);
-            }
-
-            if (is_array($dokumens)) {
-                foreach ($dokumens as $dokumen) {
-                    $path = null;
-
-                    // Handle format baru (array dengan path dan original_name)
-                    if (is_array($dokumen)) {
-                        $path = $dokumen['path'];
-                    }
-                    // Handle format lama (string path)
-                    elseif (is_string($dokumen)) {
-                        $path = $dokumen;
-                    }
-                    if ($path && Storage::disk('public')->exists($path)) {
-                        Storage::disk('public')->delete($path);
-                    }
-                }
-            }
-        }
-
-        // Hapus file anggaran kegiatan
-        if (!empty($rencana_kegiatan->anggaran_kegiatan)) {
-            // Pastikan anggaran_kegiatan adalah array, decode jika masih string
-            $anggaran = is_string($rencana_kegiatan->anggaran_kegiatan) ? json_decode($rencana_kegiatan->anggaran_kegiatan, true) : $rencana_kegiatan->anggaran_kegiatan;
-
-            // Handle format JSON
-            if (is_string($anggaran)) {
-                $anggaran = json_decode($anggaran, true);
-            }
-
-            if (is_array($anggaran)) {
-                $path = $anggaran['path'] ?? null;
-            } elseif (is_string($anggaran)) {
-                $path = $anggaran;
-            } else {
-                $path = null;
-            }
-
-            if ($path && Storage::disk('public')->exists($path)) {
-                Storage::disk('public')->delete($path);
-            }
-        }
-
         $rencanaStatus = $rencana_kegiatan->status;
         $isAnggota = $user->role && $user->role->role_name === 'anggota';
+
+        // Hapus file milik rencana kegiatan
+        $this->deleteStoredFiles($rencana_kegiatan->foto);
+        $this->deleteStoredFiles($rencana_kegiatan->dokumen);
+        $this->deleteStoredFiles($rencana_kegiatan->anggaran_kegiatan);
+
+        // Jika rencana memiliki laporan terkait (akan terhapus cascade), hapus juga file lampirannya
+        $laporanTerkait = $rencana_kegiatan->laporanKegiatan;
+        if ($laporanTerkait) {
+            foreach (['foto_kegiatan', 'daftar_hadir', 'notulen', 'materi', 'berita_acara'] as $field) {
+                $this->deleteStoredFiles($laporanTerkait->{$field});
+            }
+        }
 
         $rencana_kegiatan->delete();
 
@@ -1074,8 +1045,12 @@ class RencanaKegiatanController extends Controller
             $this->notifyAdmins($notification);
         }
 
-        // Alert::success('Berhasil', 'Rencana kegiatan berhasil dihapus.');
         toast('Rencana kegiatan berhasil dihapus.', 'success');
+
+        if ($request->input('from') === 'history' || str_contains(url()->previous(), 'history-realisasi')) {
+            return redirect()->route('history_realisasi.index');
+        }
+
         return redirect()->route('rencana_kegiatan.index');
     }
 

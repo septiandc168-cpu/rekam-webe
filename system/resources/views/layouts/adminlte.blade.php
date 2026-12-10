@@ -22,10 +22,8 @@ scratch. This page gets rid of all links and provides the needed markup only.
     <link rel="stylesheet" href="/public/adminlte/dist/css/adminlte.min.css">
     <!-- DataTables -->
     <link rel="stylesheet" href="/public/adminlte/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
-    <link rel="stylesheet"
-        href="/public/adminlte/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
-    <link rel="stylesheet"
-        href="/public/adminlte/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
+    <link rel="stylesheet" href="/public/adminlte/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
+    <link rel="stylesheet" href="/public/adminlte/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
     <!-- summernote -->
     <link rel="stylesheet" href="/public/adminlte/plugins/summernote/summernote-bs4.min.css">
     @stack('styles')
@@ -38,48 +36,48 @@ scratch. This page gets rid of all links and provides the needed markup only.
             background-color: transparent !important;
             border: 1px solid #dee2e6 !important;
         }
- 
+
         .page-link:hover {
             color: #001f3f !important;
             background-color: transparent !important;
             border-color: #001f3f !important;
         }
- 
+
         .page-item.active .page-link {
             color: #ffffff !important;
             background-color: #001f3f !important;
             border-color: #001f3f !important;
         }
- 
+
         .page-item.disabled .page-link {
             color: #6c757d !important;
             background-color: transparent !important;
             border-color: #dee2e6 !important;
         }
- 
+
         /* Custom CSS untuk bg-navy */
         .bg-navy {
             background-color: #001f3f !important;
             color: #ffffff !important;
         }
- 
+
         .bg-navy th {
             color: #ffffff !important;
         }
 
         /* Highlight active sidebar item */
-        .nav-sidebar > .nav-item > .nav-link.active {
+        .nav-sidebar>.nav-item>.nav-link.active {
             background-color: rgba(255, 255, 255, 0.12) !important;
             border-left: 3px solid rgba(255, 255, 255, 0.8);
             font-weight: 600;
             color: #ffffff !important;
         }
- 
+
         /* Pastikan btn-secondary selalu berteks putih */
-        .btn-secondary, 
-        .btn-secondary:hover, 
-        .btn-secondary i, 
-        a.btn-secondary, 
+        .btn-secondary,
+        .btn-secondary:hover,
+        .btn-secondary i,
+        a.btn-secondary,
         a.btn-secondary:hover {
             color: #ffffff !important;
         }
@@ -91,52 +89,67 @@ scratch. This page gets rid of all links and provides the needed markup only.
             background-color: #001f3f !important;
             color: #ffffff !important;
         }
+
         .dropdown-item:active *,
         .dropdown-item:focus *,
         .dropdown-item.active * {
             color: #ffffff !important;
         }
-        
+
         /* UI/UX Enhancements */
-        .hover-card, .small-box {
+        .hover-card,
+        .small-box {
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
-        .hover-card:hover, .small-box:hover {
+
+        .hover-card:hover,
+        .small-box:hover {
             transform: translateY(-3px);
-            box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
+            box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .15) !important;
         }
 
         /* Page load fade-in animation */
         .content-wrapper {
             animation: fadeIn 0.4s ease-in-out;
         }
+
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(15px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
-        
+
         /* Empty State */
         .empty-state {
             padding: 3rem 1rem;
             text-align: center;
             color: #6c757d;
         }
+
         .empty-state i {
             font-size: 3.5rem;
             margin-bottom: 1rem;
             opacity: 0.5;
         }
+
         .empty-state p {
             font-size: 1.1rem;
             margin-bottom: 0;
         }
-        
+
         /* Button Loading State */
         .btn-loading {
             position: relative;
             pointer-events: none;
             opacity: 0.8;
         }
+
         .btn-loading .spinner-border {
             width: 1rem;
             height: 1rem;
@@ -144,12 +157,15 @@ scratch. This page gets rid of all links and provides the needed markup only.
         }
 
         /* Fix Tooltip and UI Tooltip sizing globally */
-        .tooltip, .ui-tooltip {
+        .tooltip,
+        .ui-tooltip {
             font-size: 0.75rem !important;
             z-index: 9999 !important;
             max-width: 280px !important;
         }
-        .tooltip-inner, .ui-tooltip-content {
+
+        .tooltip-inner,
+        .ui-tooltip-content {
             max-width: 280px !important;
             font-size: 0.75rem !important;
             padding: 6px 10px !important;
@@ -160,7 +176,9 @@ scratch. This page gets rid of all links and provides the needed markup only.
             border-radius: 4px !important;
             border: none !important;
         }
-        .tooltip-inner *, .ui-tooltip-content * {
+
+        .tooltip-inner *,
+        .ui-tooltip-content * {
             font-size: 0.75rem !important;
             line-height: 1.4 !important;
         }
@@ -184,7 +202,7 @@ scratch. This page gets rid of all links and provides the needed markup only.
             <ul class="navbar-nav ml-auto">
                 <!-- Notifications Dropdown -->
                 <x-navbar-notification />
-                
+
                 <!-- User Dropdown -->
                 <div class="dropdown">
                     <button class="btn dropdown-toggle" type="button" data-toggle="dropdown" aria-expanded="false">
@@ -197,7 +215,8 @@ scratch. This page gets rid of all links and provides the needed markup only.
                         <form id="form-logout" action="{{ route('logout') }}" method="POST" class="d-none no-loader">
                             @csrf
                         </form>
-                        <button type="button" class="btn text-danger btn-sm dropdown-item" style="cursor: pointer;" onclick="confirmLogout()">
+                        <button type="button" class="btn text-danger btn-sm dropdown-item" style="cursor: pointer;"
+                            onclick="confirmLogout()">
                             <i class="fas fa-sign-out-alt mr-2"></i> Logout
                         </button>
                     </div>
@@ -364,14 +383,14 @@ scratch. This page gets rid of all links and provides the needed markup only.
     <script src="/public/adminlte/plugins/sweetalert2/sweetalert2.all.js"></script>
     @include('sweetalert::alert')
     @stack('scripts')
-    
+
     <script>
         $(document).ready(function() {
-            // SweetAlert2 Delete Confirmation
-            $('form[data-confirm-delete="true"]').on('submit', function(e) {
+            // SweetAlert2 Delete Confirmation (delegated agar berfungsi juga di dalam DataTables)
+            $(document).on('submit', 'form[data-confirm-delete="true"]', function(e) {
                 e.preventDefault();
                 let $form = $(this);
-                
+
                 Swal.fire({
                     title: 'Apakah Anda yakin?',
                     text: "Data yang dihapus tidak dapat dikembalikan!",
@@ -408,19 +427,20 @@ scratch. This page gets rid of all links and provides the needed markup only.
                 if ($(this).attr('data-confirm-delete') === 'true') {
                     return;
                 }
-                
+
                 // Ensure HTML5 validation passes before showing loader
                 if (this.checkValidity && !this.checkValidity()) {
                     return;
                 }
-                
+
                 let $form = $(this);
                 // Disable submit buttons to prevent double click after a slight delay
                 // so the browser can still send the clicked button's value
                 setTimeout(function() {
-                    $form.find('button[type="submit"], input[type="submit"]').prop('disabled', true);
+                    $form.find('button[type="submit"], input[type="submit"]').prop('disabled',
+                        true);
                 }, 50);
-                
+
                 Swal.fire({
                     title: 'Memproses Data...',
                     text: 'Mohon tunggu sebentar',

@@ -245,16 +245,20 @@
                     </a>
                 @endif
                 
-                @if ($rencana_kegiatan->status === \App\Models\RencanaKegiatan::STATUS_DRAFT)
-                    <form action="{{ route('rencana_kegiatan.destroy', $rencana_kegiatan->uuid ?? $rencana_kegiatan->id) }}" method="POST" class="d-inline mr-2" data-confirm-delete="true">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn btn-danger btn-sm">
-                            <i class="fas fa-trash mr-1"></i> Hapus
-                        </button>
-                    </form>
-                @endif
             @endif
+
+            @can('delete', $rencana_kegiatan)
+                <form action="{{ route('rencana_kegiatan.destroy', $rencana_kegiatan->uuid ?? $rencana_kegiatan->id) }}" method="POST" class="d-inline mr-2" data-confirm-delete="true">
+                    @csrf
+                    @method('DELETE')
+                    @if(request('from'))
+                        <input type="hidden" name="from" value="{{ request('from') }}">
+                    @endif
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i class="fas fa-trash mr-1"></i> Hapus
+                    </button>
+                </form>
+            @endcan
 
             {{-- Tombol Buat Laporan Kegiatan (Khusus Anggota jika status disetujui dan belum ada laporan) --}}
             @if(auth()->user()->role->role_name === 'anggota' && $rencana_kegiatan->status === \App\Models\RencanaKegiatan::STATUS_DISETUJUI && !$rencana_kegiatan->hasLaporan())

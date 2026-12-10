@@ -638,70 +638,74 @@ class LaporanKegiatanController extends Controller
     }
 
     /**
+     * Helper: hapus daftar file dari storage disk public
+     */
+    private function deleteStoredFiles($files): void
+    {
+        if (empty($files)) {
+            return;
+        }
+
+        if (is_string($files)) {
+            $files = json_decode($files, true) ?? [];
+        }
+
+        if (!is_array($files)) {
+            return;
+        }
+
+        foreach ($files as $fileData) {
+            $path = is_array($fileData) ? ($fileData['path'] ?? null) : (is_string($fileData) ? $fileData : null);
+            if ($path && Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+        }
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
-    public function destroy(LaporanKegiatan $laporanKegiatan)
+    public function destroy(Request $request, LaporanKegiatan $laporanKegiatan)
     {
         // Check authorization
         $this->authorize('delete', $laporanKegiatan);
-        
+
+        $user = auth()->user();
+        $isAdmin = $user->role && $user->role->role_name === 'admin';
+        $isAnggota = $user->role && $user->role->role_name === 'anggota';
+
         // Transparansi Terkontrol: Cegah bypass delete data orang lain
-        if ($laporanKegiatan->user_id != auth()->id() && auth()->user()->role->role_name !== 'admin') {
+        if ($laporanKegiatan->user_id != auth()->id() && !$isAdmin) {
             abort(403, 'Anda tidak memiliki akses untuk menghapus dokumen milik orang lain.');
         }
 
-        // PROTEKSI: Hanya boleh menghapus jika status masih draft
-        if ($laporanKegiatan->status !== LaporanKegiatan::STATUS_DRAFT) {
+        // PROTEKSI: Anggota hanya boleh menghapus jika status masih draft (Admin dapat menghapus status apapun)
+        if (!$isAdmin && $laporanKegiatan->status !== LaporanKegiatan::STATUS_DRAFT) {
             abort(403, 'Dokumen terkunci dan tidak dapat dihapus.');
         }
-        $user = auth()->user();
-        $isAnggota = $user->role->role_name === 'anggota';
 
         // Simpan data untuk notifikasi sebelum dihapus
         $laporanUuid = $laporanKegiatan->uuid;
+        $laporanStatus = $laporanKegiatan->status;
         $rencanaKegiatan = $laporanKegiatan->rencanaKegiatan;
         $rencanaUuid = $rencanaKegiatan ? $rencanaKegiatan->uuid : null;
         $rencanaNama = $rencanaKegiatan ? $rencanaKegiatan->nama_kegiatan : ($laporanKegiatan->judul_kegiatan ?? 'Laporan Darurat');
 
-        // Delete all files with support for both old and new format
-        if (!empty($laporanKegiatan->foto_kegiatan)) {
-            foreach ($laporanKegiatan->foto_kegiatan as $fileData) {
-                $path = is_array($fileData) ? $fileData['path'] : $fileData;
-                Storage::disk('public')->delete($path);
-            }
+        foreach (['foto_kegiatan', 'daftar_hadir', 'notulen', 'materi', 'berita_acara'] as $field) {
+            $this->deleteStoredFiles($laporanKegiatan->{$field});
         }
 
-        if (!empty($laporanKegiatan->daftar_hadir)) {
-            foreach ($laporanKegiatan->daftar_hadir as $fileData) {
-                $path = is_array($fileData) ? $fileData['path'] : $fileData;
-                Storage::disk('public')->delete($path);
+        DB::transaction(function () use ($laporanKegiatan, $rencanaKegiatan) {
+            $laporanKegiatan->delete();
+
+            // Jika rencana terkait sebelumnya berstatus selesai karena laporan ini, kembalikan ke disetujui
+            if ($rencanaKegiatan && $rencanaKegiatan->status === RencanaKegiatan::STATUS_SELESAI) {
+                $rencanaKegiatan->update([
+                    'status' => RencanaKegiatan::STATUS_DISETUJUI,
+                    'keterangan_status' => 'Laporan kegiatan sebelumnya telah dihapus oleh admin.'
+                ]);
             }
-        }
-
-        if (!empty($laporanKegiatan->notulen)) {
-            foreach ($laporanKegiatan->notulen as $fileData) {
-                $path = is_array($fileData) ? $fileData['path'] : $fileData;
-                Storage::disk('public')->delete($path);
-            }
-        }
-
-        if (!empty($laporanKegiatan->materi)) {
-            foreach ($laporanKegiatan->materi as $fileData) {
-                $path = is_array($fileData) ? $fileData['path'] : $fileData;
-                Storage::disk('public')->delete($path);
-            }
-        }
-
-        if (!empty($laporanKegiatan->berita_acara)) {
-            foreach ($laporanKegiatan->berita_acara as $fileData) {
-                $path = is_array($fileData) ? $fileData['path'] : $fileData;
-                Storage::disk('public')->delete($path);
-            }
-        }
-
-        $laporanStatus = $laporanKegiatan->status;
-
-        $laporanKegiatan->delete();
+        });
 
         // Kirim notifikasi ke admin jika anggota yang menghapus laporan yang BUKAN berstatus draft
         if ($isAnggota && $laporanStatus !== LaporanKegiatan::STATUS_DRAFT) {
@@ -719,6 +723,11 @@ class LaporanKegiatanController extends Controller
         }
 
         toast('Laporan kegiatan berhasil dihapus.', 'success');
+
+        if ($request->input('from') === 'history' || str_contains(url()->previous(), 'history-realisasi')) {
+            return redirect()->route('history_realisasi.index');
+        }
+
         return redirect()->route('laporan_kegiatan.index');
     }
 

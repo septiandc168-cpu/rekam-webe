@@ -161,23 +161,23 @@
                 gap: 8px;
             }
 
-            .laporan-action-bar > a,
-            .laporan-action-bar > button,
-            .laporan-action-bar > form {
+            .laporan-action-bar>a,
+            .laporan-action-bar>button,
+            .laporan-action-bar>form {
                 margin-right: 0 !important;
                 flex: 1 1 auto;
             }
 
-            .laporan-action-bar > a,
-            .laporan-action-bar > button,
-            .laporan-action-bar > form > button {
+            .laporan-action-bar>a,
+            .laporan-action-bar>button,
+            .laporan-action-bar>form>button {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
                 white-space: nowrap;
             }
 
-            .laporan-action-bar > form > button {
+            .laporan-action-bar>form>button {
                 width: 100%;
             }
         }
@@ -394,18 +394,19 @@
                     @endcan
                 @endif
 
-                @if ($laporanKegiatan->status === \App\Models\LaporanKegiatan::STATUS_DRAFT)
-                    @can('delete', $laporanKegiatan)
-                        <form action="{{ route('laporan_kegiatan.destroy', $laporanKegiatan) }}" method="POST"
-                            class="d-inline mr-2" data-confirm-delete="true">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-danger btn-sm">
-                                <i class="fas fa-trash mr-1"></i> Hapus
-                            </button>
-                        </form>
-                    @endcan
-                @endif
+                @can('delete', $laporanKegiatan)
+                    <form action="{{ route('laporan_kegiatan.destroy', $laporanKegiatan) }}" method="POST"
+                        class="d-inline mr-2" data-confirm-delete="true">
+                        @csrf
+                        @method('DELETE')
+                        @if (request('from'))
+                            <input type="hidden" name="from" value="{{ request('from') }}">
+                        @endif
+                        <button type="submit" class="btn btn-danger btn-sm">
+                            <i class="fas fa-trash mr-1"></i> Hapus
+                        </button>
+                    </form>
+                @endcan
 
                 @php
                     $backRoute = route('laporan_kegiatan.index');

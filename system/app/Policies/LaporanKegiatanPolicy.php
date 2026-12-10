@@ -63,12 +63,18 @@ class LaporanKegiatanPolicy
 
     /**
      * Determine whether user can delete model.
+     * Admin can delete laporan kegiatan regardless of status.
+     * Anggota can only delete their own draft laporan kegiatan.
      */
     public function delete(User $user, LaporanKegiatan $laporanKegiatan): bool
     {
-        // Only admin can delete laporan
+        if ($user->role->role_name === 'admin') {
+            return true;
+        }
+
         if ($user->role->role_name === 'anggota') {
-            return $laporanKegiatan->user_id === $user->id;
+            return $laporanKegiatan->user_id === $user->id
+                && $laporanKegiatan->status === LaporanKegiatan::STATUS_DRAFT;
         }
 
         return false;
@@ -79,7 +85,10 @@ class LaporanKegiatanPolicy
      */
     public function restore(User $user, LaporanKegiatan $laporanKegiatan): bool
     {
-        // Only admin can restore laporan
+        if ($user->role->role_name === 'admin') {
+            return true;
+        }
+
         return $user->role->role_name === 'anggota';
     }
 
@@ -88,8 +97,16 @@ class LaporanKegiatanPolicy
      */
     public function forceDelete(User $user, LaporanKegiatan $laporanKegiatan): bool
     {
-        // Only admin can force delete laporan
-        return $user->role->role_name === 'anggota';
+        if ($user->role->role_name === 'admin') {
+            return true;
+        }
+
+        if ($user->role->role_name === 'anggota') {
+            return $laporanKegiatan->user_id === $user->id
+                && $laporanKegiatan->status === LaporanKegiatan::STATUS_DRAFT;
+        }
+
+        return false;
     }
 
     /**
