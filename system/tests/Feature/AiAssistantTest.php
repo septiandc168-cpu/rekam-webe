@@ -131,4 +131,30 @@ class AiAssistantTest extends TestCase
         $response->assertStatus(429);
         RateLimiter::clear($rateKey);
     }
+
+    public function test_returns_clear_message_when_gemini_reports_invalid_api_key_400(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaInvalidKey');
+        $user = $this->makeUser(105);
+        RateLimiter::clear('ai-assist:' . $user->id);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => [
+                    'code' => 400,
+                    'message' => 'API key not valid. Please pass a valid API key.',
+                    'status' => 'INVALID_ARGUMENT',
+                ],
+            ], 400),
+        ]);
+
+        $response = $this->actingAs($user)->postJson(route('ai.assist-narrative'), [
+            'field' => 'deskripsi',
+            'mode' => 'generate',
+            'context' => ['nama_kegiatan' => 'Tes Key'],
+        ]);
+
+        $response->assertStatus(502)
+            ->assertJsonFragment(['message' => 'API Key Gemini tidak valid atau tidak memiliki izin akses. Periksa kembali nilai GEMINI_API_KEY di file .env.']);
+    }
 }

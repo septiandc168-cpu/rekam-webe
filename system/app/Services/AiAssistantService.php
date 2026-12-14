@@ -32,8 +32,8 @@ class AiAssistantService
      */
     public function assistNarrative(string $field, string $mode, string $content, array $context = []): string
     {
-        $apiKey = (string) config('services.gemini.api_key');
-        if (trim($apiKey) === '') {
+        $apiKey = trim((string) config('services.gemini.api_key'), " \t\n\r\0\x0B\"'");
+        if ($apiKey === '') {
             throw new RuntimeException('Layanan AI belum dikonfigurasi. Silakan tambahkan GEMINI_API_KEY pada file .env sistem.', 503);
         }
 
@@ -72,15 +72,16 @@ class AiAssistantService
         if (!$response->successful()) {
             $status = $response->status();
             $body = $response->json();
-            $apiMsg = $body['error']['message'] ?? $response->body();
+            $apiMsg = (string) ($body['error']['message'] ?? $response->body());
+            $reason = (string) data_get($body, 'error.details.0.reason', '');
             Log::warning('Gemini API error response', [
                 'status' => $status,
                 'model' => $model,
                 'message' => $apiMsg,
             ]);
 
-            if ($status === 401 || $status === 403) {
-                throw new RuntimeException('API Key Gemini tidak valid atau tidak memiliki izin akses.', 502);
+            if ($status === 401 || $status === 403 || $reason === 'API_KEY_INVALID' || stripos($apiMsg, 'API key not valid') !== false) {
+                throw new RuntimeException('API Key Gemini tidak valid atau tidak memiliki izin akses. Periksa kembali nilai GEMINI_API_KEY di file .env.', 502);
             }
             if ($status === 429) {
                 throw new RuntimeException('Kuota permintaan ke Gemini AI sedang penuh. Tunggu beberapa saat lalu coba lagi.', 429);
