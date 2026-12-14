@@ -210,6 +210,19 @@
 
             textarea.parentNode.insertBefore(bar, textarea);
 
+            const existingSmall = Array.from(textarea.parentNode.children).find(function(el) {
+                return el.tagName === 'SMALL' && el.classList.contains('text-muted');
+            });
+
+            if (!textarea.parentNode.querySelector('.ai-helper-smalltext')) {
+                const aiNote = document.createElement(existingSmall ? 'span' : 'small');
+                aiNote.className = existingSmall
+                    ? 'ai-helper-smalltext d-block mt-1'
+                    : 'ai-helper-smalltext text-muted d-block mt-1';
+                aiNote.innerHTML = '<i class="fas fa-magic mr-1 text-navy"></i>Untuk bantuan AI, lengkapi data kegiatan atau tulis poin singkat terlebih dahulu, lalu klik <strong>Buat Draf AI</strong> atau <strong>Rapikan Bahasa</strong>.';
+                (existingSmall || textarea.parentNode).appendChild(aiNote);
+            }
+
             let previousHtml = null;
             const generateBtn = bar.querySelector('.btn-ai-generate');
             const refineBtn = bar.querySelector('.btn-ai-refine');
