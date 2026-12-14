@@ -129,6 +129,11 @@
             }
         }
 
+        function getRencanaUuid(form) {
+            return ((form.querySelector('input[name="rencana_kegiatan_id"]')?.value || '').trim() ||
+                (form.getAttribute('data-rencana-uuid') || '').trim());
+        }
+
         function collectFormContext(form, currentFieldName) {
             const isRencana = form.id === 'rencana-kegiatan-form';
             const isLangsung = !!form.querySelector('input[name="is_laporan_langsung"]');
@@ -154,8 +159,7 @@
                     : (jenisSelect.options[jenisSelect.selectedIndex]?.text || jenisSelect.value);
             }
 
-            const rencanaUuid = getVal('input[name="rencana_kegiatan_id"]') ||
-                (form.getAttribute('data-rencana-uuid') || '').trim();
+            const rencanaUuid = getRencanaUuid(form);
 
             return {
                 rencana_kegiatan_id: rencanaUuid || null,
@@ -215,11 +219,14 @@
             });
 
             if (!textarea.parentNode.querySelector('.ai-helper-smalltext')) {
+                const hasRencanaContext = Boolean(getRencanaUuid(form));
                 const aiNote = document.createElement(existingSmall ? 'span' : 'small');
                 aiNote.className = existingSmall
                     ? 'ai-helper-smalltext d-block mt-1'
                     : 'ai-helper-smalltext text-muted d-block mt-1';
-                aiNote.innerHTML = '<i class="fas fa-magic mr-1 text-navy"></i>Untuk bantuan AI, lengkapi data kegiatan atau tulis poin singkat terlebih dahulu, lalu klik <strong>Buat Draf AI</strong> atau <strong>Rapikan Bahasa</strong>.';
+                aiNote.innerHTML = hasRencanaContext
+                    ? '<i class="fas fa-magic mr-1 text-navy"></i>Untuk bantuan AI, klik <strong>Buat Draf AI</strong> langsung berdasarkan rencana kegiatan, atau tulis poin realisasi lalu klik <strong>Buat Draf AI</strong> / <strong>Rapikan Bahasa</strong>.'
+                    : '<i class="fas fa-magic mr-1 text-navy"></i>Untuk bantuan AI, lengkapi data kegiatan atau tulis poin singkat terlebih dahulu, lalu klik <strong>Buat Draf AI</strong> atau <strong>Rapikan Bahasa</strong>.';
                 (existingSmall || textarea.parentNode).appendChild(aiNote);
             }
 
