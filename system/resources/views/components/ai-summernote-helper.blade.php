@@ -129,12 +129,22 @@
             }
         }
 
-        function collectFormContext(form) {
+        function collectFormContext(form, currentFieldName) {
             const isRencana = form.id === 'rencana-kegiatan-form';
             const isLangsung = !!form.querySelector('input[name="is_laporan_langsung"]');
             const formType = isRencana ? 'rencana' : (isLangsung ? 'laporan_langsung' : 'laporan');
 
             const getVal = (selector) => (form.querySelector(selector)?.value || '').trim();
+            const getNarrativeSnippet = (name) => {
+                if (name === currentFieldName) return null;
+                const el = form.querySelector(`textarea[name="${name}"]`);
+                if (!el) return null;
+                const html = getEditorHtml(el);
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html;
+                const plain = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+                return plain ? plain.slice(0, 700) : null;
+            };
 
             let jenisKegiatan = '';
             const jenisSelect = form.querySelector('select[name="jenis_kegiatan"]');
@@ -157,6 +167,11 @@
                     tanggal_mulai: getVal('input[name="tanggal_mulai"]') || getVal('input[name="realisasi_tanggal_mulai"]') || null,
                     tanggal_selesai: getVal('input[name="tanggal_selesai"]') || getVal('input[name="realisasi_tanggal_selesai"]') || null,
                     peserta: getVal('input[name="estimasi_peserta"]') || getVal('input[name="realisasi_peserta"]') || null,
+                    deskripsi_terisi: getNarrativeSnippet('deskripsi'),
+                    tujuan_terisi: getNarrativeSnippet('tujuan'),
+                    rangkaian_terisi: getNarrativeSnippet('rangkaian_kegiatan'),
+                    hasil_terisi: getNarrativeSnippet('hasil_dicapai'),
+                    kendala_terisi: getNarrativeSnippet('kendala'),
                 }
             };
         }
@@ -214,7 +229,7 @@
 
             async function handleAiRequest(mode, btn) {
                 const currentHtml = getEditorHtml(textarea);
-                const payload = collectFormContext(form);
+                const payload = collectFormContext(form, fieldName);
 
                 setLoading(btn, true);
                 try {

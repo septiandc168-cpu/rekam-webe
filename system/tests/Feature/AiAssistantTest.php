@@ -157,4 +157,45 @@ class AiAssistantTest extends TestCase
         $response->assertStatus(502)
             ->assertJsonFragment(['message' => 'API Key Gemini tidak valid atau tidak memiliki izin akses. Periksa kembali nilai GEMINI_API_KEY di file .env.']);
     }
+
+    public function test_prompt_includes_field_scope_and_sibling_narrative_context(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaTestKey123');
+        $user = $this->makeUser(106);
+        RateLimiter::clear('ai-assist:' . $user->id);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => '<ul><li>Meningkatkan kesadaran siswa terhadap pengelolaan sampah.</li></ul>',
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($user)->postJson(route('ai.assist-narrative'), [
+            'field' => 'tujuan',
+            'mode' => 'generate',
+            'context' => [
+                'form_type' => 'rencana',
+                'nama_kegiatan' => 'Edukasi Pilah Sampah',
+                'deskripsi_terisi' => 'Kegiatan sosialisasi pemilahan sampah organik dan anorganik bagi siswa SMP.',
+            ],
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('html', '<ul><li>Meningkatkan kesadaran siswa terhadap pengelolaan sampah.</li></ul>');
+
+        Http::assertSent(function ($request) {
+            $prompt = $request->data()['contents'][0]['parts'][0]['text'] ?? '';
+
+            return str_contains($prompt, 'Form Rencana Kegiatan')
+                && str_contains($prompt, 'Kolom Target: Tujuan Kegiatan')
+                && str_contains($prompt, 'DILARANG menulis judul dokumen')
+                && str_contains($prompt, '- Isi Deskripsi Kegiatan: Kegiatan sosialisasi pemilahan sampah organik dan anorganik bagi siswa SMP.');
+        });
+    }
 }

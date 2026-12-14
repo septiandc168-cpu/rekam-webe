@@ -50,6 +50,11 @@ class AiAssistantController extends Controller
             'context.tanggal_mulai' => ['nullable', 'string', 'max:50'],
             'context.tanggal_selesai' => ['nullable', 'string', 'max:50'],
             'context.peserta' => ['nullable', 'string', 'max:50'],
+            'context.deskripsi_terisi' => ['nullable', 'string', 'max:1500'],
+            'context.tujuan_terisi' => ['nullable', 'string', 'max:1500'],
+            'context.rangkaian_terisi' => ['nullable', 'string', 'max:1500'],
+            'context.hasil_terisi' => ['nullable', 'string', 'max:1500'],
+            'context.kendala_terisi' => ['nullable', 'string', 'max:1500'],
         ]);
 
         $content = (string) ($validated['content'] ?? '');
