@@ -68,7 +68,7 @@ class AiAssistantTest extends TestCase
     public function test_generate_narrative_successfully_sanitizes_markdown_fences_and_unsafe_tags(): void
     {
         Config::set('services.gemini.api_key', 'test-key');
-        Config::set('services.gemini.model', 'gemini-2.5-flash');
+        Config::set('services.gemini.model', 'gemini-3.5-flash-lite');
         $user = $this->makeUser(103);
         RateLimiter::clear('ai-assist:' . $user->id);
 
@@ -107,7 +107,7 @@ class AiAssistantTest extends TestCase
 
         Http::assertSent(function ($request) {
             return $request->hasHeader('x-goog-api-key', 'test-key')
-                && str_contains($request->url(), 'gemini-2.5-flash:generateContent');
+                && str_contains($request->url(), 'gemini-3.5-flash-lite:generateContent');
         });
     }
 

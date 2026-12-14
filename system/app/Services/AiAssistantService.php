@@ -37,7 +37,7 @@ class AiAssistantService
             throw new RuntimeException('Layanan AI belum dikonfigurasi. Silakan tambahkan GEMINI_API_KEY pada file .env sistem.', 503);
         }
 
-        $model = (string) config('services.gemini.model', 'gemini-2.5-flash');
+        $model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
         $baseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
         $timeout = max(5, (int) config('services.gemini.timeout', 25));
 
@@ -82,6 +82,9 @@ class AiAssistantService
 
             if ($status === 401 || $status === 403 || $reason === 'API_KEY_INVALID' || stripos($apiMsg, 'API key not valid') !== false) {
                 throw new RuntimeException('API Key Gemini tidak valid atau tidak memiliki izin akses. Periksa kembali nilai GEMINI_API_KEY di file .env.', 502);
+            }
+            if ($status === 404) {
+                throw new RuntimeException("Model AI ({$model}) tidak tersedia pada API Gemini. Periksa konfigurasi GEMINI_MODEL di file .env.", 502);
             }
             if ($status === 429) {
                 throw new RuntimeException('Kuota permintaan ke Gemini AI sedang penuh. Tunggu beberapa saat lalu coba lagi.', 429);
