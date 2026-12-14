@@ -162,7 +162,8 @@
 
         <form id="laporan-kegiatan-form"
             action="{{ route('laporan_kegiatan.update', $laporanKegiatan->uuid ?? $laporanKegiatan->id) }}" method="POST"
-            enctype="multipart/form-data">
+            enctype="multipart/form-data"
+            @if (!$laporanKegiatan->isDarurat() && $laporanKegiatan->rencana_kegiatan_id) data-rencana-uuid="{{ $laporanKegiatan->rencana_kegiatan_id }}" @endif>
             @csrf
             @method('PUT')
             <input type="hidden" name="action" id="form-action"
@@ -820,19 +821,19 @@
                     content: none;
                 }
 
-                .wizard-card-footer > .float-left {
+                .wizard-card-footer>.float-left {
                     float: none !important;
                     width: 100%;
                 }
 
-                .wizard-card-footer > .float-right {
+                .wizard-card-footer>.float-right {
                     float: none !important;
                     width: 100%;
                     flex-direction: column-reverse;
                     gap: 8px;
                 }
 
-                .wizard-card-footer > .float-right .btn {
+                .wizard-card-footer>.float-right .btn {
                     width: 100%;
                     margin-right: 0 !important;
                 }

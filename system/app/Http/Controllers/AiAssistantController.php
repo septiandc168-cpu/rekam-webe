@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\RencanaKegiatan;
+use App\Services\AiAssistantService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
+use RuntimeException;
+
+class AiAssistantController extends Controller
+{
+    public function __construct(private readonly AiAssistantService $aiService)
+    {
+    }
+
+    /**
+     * Bantu menyusun atau merapikan narasi editor Summernote via Gemini AI.
+     */
+    public function assistNarrative(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['message' => 'Sesi login telah berakhir. Silakan login kembali.'], 401);
+        }
+
+        // Batasi kuota permintaan AI per user (30 permintaan / jam)
+        $rateKey = 'ai-assist:' . $user->id;
+        if (RateLimiter::tooManyAttempts($rateKey, 30)) {
+            $seconds = RateLimiter::availableIn($rateKey);
+            $minutes = max(1, (int) ceil($seconds / 60));
+
+            return response()->json([
+                'message' => "Batas penggunaan asisten AI tercapai. Silakan coba lagi dalam {$minutes} menit.",
+            ], 429);
+        }
+
+        $validated = $request->validate([
+            'field' => ['required', 'string', Rule::in(AiAssistantService::allowedFields())],
+            'mode' => ['required', 'string', Rule::in(['refine', 'generate'])],
+            'content' => ['nullable', 'string', 'max:15000'],
+            'rencana_kegiatan_id' => ['nullable', 'string', 'max:100'],
+            'context' => ['nullable', 'array'],
+            'context.form_type' => ['nullable', 'string', Rule::in(['rencana', 'laporan', 'laporan_langsung'])],
+            'context.nama_kegiatan' => ['nullable', 'string', 'max:255'],
+            'context.jenis_kegiatan' => ['nullable', 'string', 'max:150'],
+            'context.lokasi' => ['nullable', 'string', 'max:255'],
+            'context.tanggal_mulai' => ['nullable', 'string', 'max:50'],
+            'context.tanggal_selesai' => ['nullable', 'string', 'max:50'],
+            'context.peserta' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $content = (string) ($validated['content'] ?? '');
+        $plainContent = trim(html_entity_decode(strip_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $context = $validated['context'] ?? [];
+
+        // Jika form laporan terhubung ke rencana kegiatan, lengkapi konteks dari rencana awal
+        if (!empty($validated['rencana_kegiatan_id'])) {
+            $rencana = RencanaKegiatan::where('uuid', $validated['rencana_kegiatan_id'])->first();
+            if ($rencana && $user->can('view', $rencana)) {
+                $context['nama_kegiatan'] = $context['nama_kegiatan'] ?? $rencana->nama_kegiatan;
+                $context['jenis_kegiatan'] = $context['jenis_kegiatan'] ?? $rencana->getJenisKegiatanLabel();
+                $context['lokasi'] = $context['lokasi'] ?? $rencana->desa;
+                $context['tujuan_rencana'] = $rencana->tujuan;
+            }
+        }
+
+        if ($validated['mode'] === 'refine' && $plainContent === '') {
+            return response()->json([
+                'message' => 'Tuliskan isi atau poin terlebih dahulu sebelum dirapikan oleh AI.',
+            ], 422);
+        }
+
+        if ($validated['mode'] === 'generate' && $plainContent === '' && empty(trim((string) ($context['nama_kegiatan'] ?? '')))) {
+            return response()->json([
+                'message' => 'Isi Nama Kegiatan atau tuliskan poin singkat terlebih dahulu agar AI dapat menyusun draf.',
+            ], 422);
+        }
+
+        try {
+            RateLimiter::hit($rateKey, 3600);
+
+            $html = $this->aiService->assistNarrative(
+                $validated['field'],
+                $validated['mode'],
+                $content,
+                $context
+            );
+
+            return response()->json([
+                'html' => $html,
+                'remaining' => RateLimiter::remaining($rateKey, 30),
+            ]);
+        } catch (RuntimeException $e) {
+            $status = in_array($e->getCode(), [429, 502, 503], true) ? $e->getCode() : 500;
+
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], $status);
+        }
+    }
+}

@@ -102,6 +102,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/read-all', [App\Http\Controllers\NotificationController::class, 'markAllAsRead'])->name('notifications.readAll');
     Route::delete('/notifications/delete-all', [App\Http\Controllers\NotificationController::class, 'deleteAll'])->name('notifications.deleteAll');
     Route::get('/api/notifications/unread-count', [App\Http\Controllers\NotificationController::class, 'unreadCount'])->name('notifications.unreadCount');
+
+    // AI Assistant Routes
+    Route::post('/ai/assist-narrative', [App\Http\Controllers\AiAssistantController::class, 'assistNarrative'])->name('ai.assist-narrative');
 });
 
 Route::fallback(function () {

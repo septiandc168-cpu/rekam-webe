@@ -1,0 +1,271 @@
+<style>
+    .ai-helper-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
+        padding: 4px 8px;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 4px;
+    }
+
+    .ai-helper-label {
+        font-size: 0.72rem;
+        color: #475569;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .ai-helper-actions {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .btn-ai-assist {
+        font-size: 0.72rem;
+        line-height: 1.3;
+        padding: 3px 9px;
+        border-radius: 4px;
+        font-weight: 600;
+        transition: all 0.15s ease;
+    }
+
+    .btn-ai-generate {
+        color: #001f3f;
+        background-color: #ffffff;
+        border: 1px solid #001f3f;
+    }
+
+    .btn-ai-generate:hover:not(:disabled) {
+        color: #ffffff;
+        background-color: #001f3f;
+    }
+
+    .btn-ai-refine {
+        color: #334155;
+        background-color: #ffffff;
+        border: 1px solid #cbd5e1;
+    }
+
+    .btn-ai-refine:hover:not(:disabled) {
+        color: #0f172a;
+        background-color: #e2e8f0;
+    }
+
+    .btn-ai-undo {
+        color: #9a3412;
+        background-color: #fff7ed;
+        border: 1px solid #fdba74;
+    }
+
+    .btn-ai-undo:hover:not(:disabled) {
+        background-color: #ffedd5;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const editors = document.querySelectorAll('form textarea.summernote-editor');
+        if (!editors.length) return;
+
+        const endpointUrl = @json(route('ai.assist-narrative'));
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        function showAiToast(icon, title) {
+            if (typeof Swal !== 'undefined') {
+                Swal.mixin({
+                    toast: true,
+                    position: 'top-end',
+                    showConfirmButton: false,
+                    timer: 2800,
+                    timerProgressBar: true
+                }).fire({ icon, title });
+            }
+        }
+
+        function showAiError(message) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Asisten AI',
+                    text: message,
+                    confirmButtonColor: '#001f3f',
+                    confirmButtonText: 'Mengerti'
+                });
+            } else {
+                alert(message);
+            }
+        }
+
+        function getEditorHtml(textarea) {
+            if (typeof $ !== 'undefined' && typeof $.fn.summernote === 'function') {
+                const $t = $(textarea);
+                if ($t.data('summernote') || $t.next('.note-editor').length) {
+                    return $t.summernote('code') || '';
+                }
+            }
+            return textarea.value || '';
+        }
+
+        function setEditorHtml(textarea, html) {
+            if (typeof $ !== 'undefined' && typeof $.fn.summernote === 'function') {
+                const $t = $(textarea);
+                if ($t.data('summernote') || $t.next('.note-editor').length) {
+                    $t.summernote('code', html);
+                }
+            }
+            textarea.value = html;
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+            textarea.dispatchEvent(new Event('change', { bubbles: true }));
+            if (typeof window.scheduleUpdateProgress === 'function') {
+                window.scheduleUpdateProgress();
+            }
+        }
+
+        function collectFormContext(form) {
+            const isRencana = form.id === 'rencana-kegiatan-form';
+            const isLangsung = !!form.querySelector('input[name="is_laporan_langsung"]');
+            const formType = isRencana ? 'rencana' : (isLangsung ? 'laporan_langsung' : 'laporan');
+
+            const getVal = (selector) => (form.querySelector(selector)?.value || '').trim();
+
+            let jenisKegiatan = '';
+            const jenisSelect = form.querySelector('select[name="jenis_kegiatan"]');
+            if (jenisSelect && jenisSelect.value) {
+                jenisKegiatan = jenisSelect.value === 'lainnya'
+                    ? (getVal('input[name="jenis_kegiatan_lainnya"]') || 'Lainnya')
+                    : (jenisSelect.options[jenisSelect.selectedIndex]?.text || jenisSelect.value);
+            }
+
+            const rencanaUuid = getVal('input[name="rencana_kegiatan_id"]') ||
+                (form.getAttribute('data-rencana-uuid') || '').trim();
+
+            return {
+                rencana_kegiatan_id: rencanaUuid || null,
+                context: {
+                    form_type: formType,
+                    nama_kegiatan: getVal('input[name="nama_kegiatan"]') || getVal('input[name="judul_kegiatan"]') || null,
+                    jenis_kegiatan: jenisKegiatan || null,
+                    lokasi: getVal('input[name="desa"]') || getVal('input[name="lokasi_kegiatan"]') || null,
+                    tanggal_mulai: getVal('input[name="tanggal_mulai"]') || getVal('input[name="realisasi_tanggal_mulai"]') || null,
+                    tanggal_selesai: getVal('input[name="tanggal_selesai"]') || getVal('input[name="realisasi_tanggal_selesai"]') || null,
+                    peserta: getVal('input[name="estimasi_peserta"]') || getVal('input[name="realisasi_peserta"]') || null,
+                }
+            };
+        }
+
+        editors.forEach(function(textarea) {
+            const fieldName = textarea.getAttribute('name');
+            const form = textarea.closest('form');
+            if (!fieldName || !form) return;
+
+            // Hindari duplikasi bar jika script terpanggil ulang
+            if (textarea.previousElementSibling && textarea.previousElementSibling.classList.contains('ai-helper-bar')) {
+                return;
+            }
+
+            const bar = document.createElement('div');
+            bar.className = 'ai-helper-bar';
+            bar.innerHTML = `
+                <span class="ai-helper-label">
+                    <i class="fas fa-magic text-navy"></i> Asisten Penulisan AI
+                </span>
+                <div class="ai-helper-actions">
+                    <button type="button" class="btn btn-ai-assist btn-ai-generate" data-ai-mode="generate"
+                        title="Buat atau kembangkan draf dari poin singkat & konteks kegiatan">
+                        <i class="fas fa-magic mr-1"></i> Buat Draf AI
+                    </button>
+                    <button type="button" class="btn btn-ai-assist btn-ai-refine" data-ai-mode="refine"
+                        title="Rapikan ejaan dan susunan kalimat dari teks yang sudah ada">
+                        <i class="fas fa-spell-check mr-1"></i> Rapikan Bahasa
+                    </button>
+                    <button type="button" class="btn btn-ai-assist btn-ai-undo d-none"
+                        title="Kembalikan isi sebelum diubah AI">
+                        <i class="fas fa-undo mr-1"></i> Kembalikan
+                    </button>
+                </div>
+            `;
+
+            textarea.parentNode.insertBefore(bar, textarea);
+
+            let previousHtml = null;
+            const generateBtn = bar.querySelector('.btn-ai-generate');
+            const refineBtn = bar.querySelector('.btn-ai-refine');
+            const undoBtn = bar.querySelector('.btn-ai-undo');
+
+            function setLoading(activeBtn, isLoading) {
+                [generateBtn, refineBtn, undoBtn].forEach(b => {
+                    b.disabled = isLoading;
+                });
+                if (isLoading && activeBtn) {
+                    activeBtn.dataset.originalHtml = activeBtn.innerHTML;
+                    activeBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...';
+                } else if (!isLoading && activeBtn && activeBtn.dataset.originalHtml) {
+                    activeBtn.innerHTML = activeBtn.dataset.originalHtml;
+                }
+            }
+
+            async function handleAiRequest(mode, btn) {
+                const currentHtml = getEditorHtml(textarea);
+                const payload = collectFormContext(form);
+
+                setLoading(btn, true);
+                try {
+                    const response = await fetch(endpointUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        body: JSON.stringify({
+                            field: fieldName,
+                            mode: mode,
+                            content: currentHtml,
+                            rencana_kegiatan_id: payload.rencana_kegiatan_id,
+                            context: payload.context
+                        })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        throw new Error(data.message || 'Gagal memproses permintaan AI.');
+                    }
+
+                    previousHtml = currentHtml;
+                    setEditorHtml(textarea, data.html);
+                    undoBtn.classList.remove('d-none');
+                    showAiToast('success', mode === 'refine' ? 'Teks berhasil dirapikan dengan AI.' : 'Draf narasi berhasil disusun oleh AI.');
+                } catch (err) {
+                    showAiError(err.message || 'Terjadi kesalahan saat menghubungi layanan AI.');
+                } finally {
+                    setLoading(btn, false);
+                }
+            }
+
+            generateBtn.addEventListener('click', function() {
+                handleAiRequest('generate', generateBtn);
+            });
+
+            refineBtn.addEventListener('click', function() {
+                handleAiRequest('refine', refineBtn);
+            });
+
+            undoBtn.addEventListener('click', function() {
+                if (previousHtml !== null) {
+                    setEditorHtml(textarea, previousHtml);
+                    previousHtml = null;
+                    undoBtn.classList.add('d-none');
+                    showAiToast('info', 'Teks dikembalikan ke versi sebelumnya.');
+                }
+            });
+        });
+    });
+</script>
