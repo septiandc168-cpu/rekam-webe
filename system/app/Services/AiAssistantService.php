@@ -98,6 +98,59 @@ class AiAssistantService
      */
     public function assistNarrative(string $field, string $mode, string $content, array $context = []): string
     {
+        $prompt = $this->buildPrompt($field, $mode, $content, $context);
+        $rawText = $this->callGemini(
+            $prompt,
+            $mode === 'refine' ? 0.25 : 0.4,
+            512
+        );
+        $cleanedHtml = $this->sanitizeOutputHtml($rawText);
+
+        if (trim(strip_tags($cleanedHtml)) === '') {
+            throw new RuntimeException('AI tidak menghasilkan teks yang dapat digunakan. Silakan coba lagi.', 502);
+        }
+
+        return $cleanedHtml;
+    }
+
+    /**
+     * Menganalisis ringkasan dan konsistensi pengajuan rencana/laporan untuk verifikasi Admin.
+     *
+     * @throws RuntimeException
+     */
+    public function reviewSubmission(string $type, array $data): array
+    {
+        $prompt = $this->buildReviewPrompt($type, $data);
+        $rawText = $this->callGemini($prompt, 0.2, 900, 'application/json');
+
+        return $this->parseReviewJson($rawText);
+    }
+
+    /**
+     * Menyusun draf catatan revisi formal berbahasa Indonesia untuk modal Minta Revisi Admin.
+     *
+     * @throws RuntimeException
+     */
+    public function draftRevisionNote(string $type, array $data, string $adminNotes = '', array $aiFindings = []): string
+    {
+        $prompt = $this->buildRevisionDraftPrompt($type, $data, $adminNotes, $aiFindings);
+        $rawText = $this->callGemini($prompt, 0.3, 450);
+        $cleaned = $this->sanitizePlainText($rawText);
+
+        if ($cleaned === '') {
+            throw new RuntimeException('AI tidak menghasilkan draf catatan revisi. Silakan coba lagi.', 502);
+        }
+
+        return $cleaned;
+    }
+
+    /**
+     * Mengirim permintaan terpadu ke Google Gemini API dengan penanganan error yang konsisten.
+     *
+     * @throws RuntimeException
+     */
+    private function callGemini(string $prompt, float $temperature, int $maxOutputTokens, ?string $responseMimeType = null): string
+    {
         $apiKey = trim((string) config('services.gemini.api_key'), " \t\n\r\0\x0B\"'");
         if ($apiKey === '') {
             throw new RuntimeException('Layanan AI belum dikonfigurasi. Silakan tambahkan GEMINI_API_KEY pada file .env sistem.', 503);
@@ -106,9 +159,15 @@ class AiAssistantService
         $model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
         $baseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
         $timeout = max(5, (int) config('services.gemini.timeout', 25));
-
-        $prompt = $this->buildPrompt($field, $mode, $content, $context);
         $endpoint = "{$baseUrl}/models/{$model}:generateContent";
+
+        $generationConfig = [
+            'temperature' => $temperature,
+            'maxOutputTokens' => $maxOutputTokens,
+        ];
+        if ($responseMimeType !== null) {
+            $generationConfig['responseMimeType'] = $responseMimeType;
+        }
 
         try {
             $response = Http::timeout($timeout)
@@ -125,10 +184,7 @@ class AiAssistantService
                             ],
                         ],
                     ],
-                    'generationConfig' => [
-                        'temperature' => $mode === 'refine' ? 0.25 : 0.4,
-                        'maxOutputTokens' => 512,
-                    ],
+                    'generationConfig' => $generationConfig,
                 ]);
         } catch (\Throwable $e) {
             Log::error('Gemini API request exception', ['error' => $e->getMessage()]);
@@ -160,13 +216,11 @@ class AiAssistantService
         }
 
         $rawText = (string) data_get($response->json(), 'candidates.0.content.parts.0.text', '');
-        $cleanedHtml = $this->sanitizeOutputHtml($rawText);
-
-        if (trim(strip_tags($cleanedHtml)) === '') {
+        if (trim($rawText) === '') {
             throw new RuntimeException('AI tidak menghasilkan teks yang dapat digunakan. Silakan coba lagi.', 502);
         }
 
-        return $cleanedHtml;
+        return $rawText;
     }
 
     /**
@@ -317,5 +371,204 @@ PROMPT;
         }
 
         return $cleaned;
+    }
+
+    private function buildReviewPrompt(string $type, array $data): string
+    {
+        $docLabel = $type === 'rencana' ? 'Pengajuan Rencana Kegiatan' : 'Pengajuan Laporan Kegiatan';
+        $dataBlock = $this->buildSubmissionSummaryLines($type, $data);
+
+        $checkCriteria = $type === 'rencana'
+            ? <<<CRITERIA
+Lakukan 3 pengecekan silang pada aspek berikut:
+1. "Kesesuaian Deskripsi & Tujuan": Apakah deskripsi umum selaras, spesifik, dan mendukung poin-poin tujuan kegiatan?
+2. "Kelayakan Waktu, Lokasi & Peserta": Apakah jadwal, lokasi, dan estimasi peserta masuk akal serta terdokumentasi dengan baik?
+3. "Kelengkapan Kebutuhan & Dokumen": Apakah rincian kebutuhan jelas dan lampiran anggaran/dokumen pendukung sudah memadai?
+CRITERIA
+            : <<<CRITERIA
+Lakukan 3–4 pengecekan silang pada aspek berikut:
+1. "Kesesuaian Realisasi vs Rencana": Jika ada rencana induk, apakah waktu, jumlah peserta, dan hasil yang dicapai menjawab tujuan rencana awal? Jika laporan langsung, apakah deskripsi dan hasil selaras?
+2. "Keselarasan Kendala & Solusi": Apakah solusi yang dilakukan benar-benar menjawab kendala yang dihadapi (atau jika tidak ada kendala, apakah konsisten)?
+3. "Kualitas Output, Dampak & Evaluasi": Apakah output nyata terukur, dampak awal realistis, dan catatan evaluasi/rekomendasi cukup konkret?
+4. "Kelengkapan Lampiran Bukti": Periksa kecukupan foto kegiatan dan dokumen wajib berdasarkan metadata lampiran.
+CRITERIA;
+
+        return <<<PROMPT
+Anda bertindak sebagai asisten verifikator untuk Admin Yayasan WeBe (organisasi konservasi lingkungan, edukasi, dan pemberdayaan masyarakat di Indonesia).
+Analisis {$docLabel} berikut secara objektif untuk membantu Admin mengambil keputusan verifikasi.
+
+Data Pengajuan:
+{$dataBlock}
+
+{$checkCriteria}
+
+ATURAN WAJIB OUTPUT:
+1. Kembalikan HANYA objek JSON valid (tanpa markdown fence, tanpa teks pengantar di luar JSON) dengan struktur persis berikut:
+{
+  "ringkasan": ["3 sampai 4 poin ringkasan objektif isi pengajuan dalam 1 kalimat singkat per poin"],
+  "pengecekan_silang": [
+    {"aspek": "Nama Aspek", "status": "sesuai|perlu_perhatian|kurang_jelas", "catatan": "1-2 kalimat temuan faktual berdasarkan data pengajuan"}
+  ],
+  "kesimpulan": "1 kalimat ringkas penilaian awal kelayakan pengajuan untuk dipertimbangkan Admin.",
+  "saran_poin_revisi": ["0 sampai 3 poin perbaikan spesifik jika ada aspek yang perlu_perhatian atau kurang_jelas; kosong [] jika semua sudah sesuai"]
+}
+2. Nilai "status" hanya boleh: "sesuai", "perlu_perhatian", atau "kurang_jelas".
+3. Gunakan 100% Bahasa Indonesia formal (EYD). Jangan mengarang fakta di luar data di atas.
+PROMPT;
+    }
+
+    private function buildRevisionDraftPrompt(string $type, array $data, string $adminNotes, array $aiFindings): string
+    {
+        $docLabel = $type === 'rencana' ? 'Rencana Kegiatan' : 'Laporan Kegiatan';
+        $dataBlock = $this->buildSubmissionSummaryLines($type, $data);
+
+        $notesBlock = trim($adminNotes) !== ''
+            ? $this->toPlainSnippet($adminNotes, 1000)
+            : '(Admin belum menuliskan catatan manual)';
+
+        $findingsLines = array_values(array_filter(array_map(
+            fn ($item): string => trim((string) $item),
+            $aiFindings
+        )));
+        $findingsBlock = !empty($findingsLines)
+            ? '- ' . implode("\n- ", array_slice($findingsLines, 0, 5))
+            : '(Tidak ada daftar temuan terpisah — identifikasi poin perbaikan paling relevan langsung dari data pengajuan)';
+
+        return <<<PROMPT
+Anda membantu Admin Yayasan WeBe menulis draf catatan revisi yang sopan, konstruktif, dan spesifik untuk {$docLabel} anggota/pelaksana.
+
+Data Pengajuan:
+{$dataBlock}
+
+Catatan / Poin Kasar dari Admin:
+{$notesBlock}
+
+Temuan Hasil Pemeriksaan:
+{$findingsBlock}
+
+ATURAN WAJIB OUTPUT:
+1. Tulis catatan revisi langsung siap kirim dalam teks biasa (plain text) memakai Bahasa Indonesia formal yang sopan dan membangun.
+2. Jika Admin sudah menulis catatan/poin kasar, prioritaskan dan rapikan poin Admin tersebut agar jelas serta actionable; gabungkan dengan temuan relevan bila perlu.
+3. Jika Admin belum menulis poin khusus, susun 2–4 poin perbaikan yang paling relevan berdasarkan kekosongan/ketidakkonsistenan nyata pada data pengajuan.
+4. Format rapi dengan pembuka singkat, daftar poin bernomor (1., 2., ...), dan penutup singkat agar anggota segera memperbaiki dan mengajukan ulang.
+5. DILARANG menggunakan HTML tags (<p>, <br>, <b>, dll) atau simbol markdown (**bold**, ###, ```).
+PROMPT;
+    }
+
+    private function buildSubmissionSummaryLines(string $type, array $data): string
+    {
+        $fields = $type === 'rencana'
+            ? [
+                'nama_kegiatan' => 'Nama Kegiatan',
+                'jenis_kegiatan' => 'Jenis Kegiatan',
+                'lokasi' => 'Lokasi',
+                'waktu' => 'Jadwal Rencana',
+                'estimasi_peserta' => 'Estimasi Peserta',
+                'deskripsi' => 'Deskripsi Kegiatan',
+                'tujuan' => 'Tujuan Kegiatan',
+                'rincian_kebutuhan' => 'Rincian Kebutuhan',
+                'lampiran_info' => 'Metadata Lampiran',
+            ]
+            : [
+                'tipe_laporan' => 'Jenis Laporan',
+                'nama_kegiatan' => 'Nama Kegiatan',
+                'lokasi' => 'Lokasi',
+                'waktu_realisasi' => 'Waktu Realisasi',
+                'peserta_realisasi' => 'Realisasi Peserta',
+                'rencana_waktu' => 'Waktu Rencana Awal',
+                'rencana_peserta' => 'Target Peserta Rencana',
+                'rencana_tujuan' => 'Tujuan Rencana Awal',
+                'deskripsi' => 'Deskripsi Kegiatan',
+                'rangkaian_kegiatan' => 'Rangkaian Kegiatan',
+                'profil_peserta' => 'Profil Peserta',
+                'hasil_dicapai' => 'Hasil yang Dicapai',
+                'output_nyata' => 'Output Nyata',
+                'dampak_awal' => 'Dampak Awal',
+                'kendala' => 'Kendala yang Dihadapi',
+                'solusi' => 'Solusi yang Dilakukan',
+                'evaluasi_rekomendasi' => 'Catatan Evaluasi & Rekomendasi',
+                'lampiran_info' => 'Metadata Lampiran',
+            ];
+
+        $lines = [];
+        foreach ($fields as $key => $label) {
+            if (!array_key_exists($key, $data)) {
+                continue;
+            }
+            $snippet = $this->toPlainSnippet((string) ($data[$key] ?? ''), 900);
+            $lines[] = '- ' . $label . ': ' . ($snippet !== '' ? $snippet : '(kosong)');
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private function parseReviewJson(string $rawText): array
+    {
+        $cleaned = trim($rawText);
+        $cleaned = preg_replace('/^```(?:json)?\s*/i', '', $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/\s*```$/', '', $cleaned) ?? $cleaned;
+        $decoded = json_decode(trim($cleaned), true);
+
+        if (!is_array($decoded)) {
+            throw new RuntimeException('Format hasil analisis AI tidak valid. Silakan coba analisis ulang.', 502);
+        }
+
+        $ringkasan = array_values(array_filter(array_map(
+            fn ($item): string => trim(strip_tags((string) $item)),
+            is_array($decoded['ringkasan'] ?? null) ? $decoded['ringkasan'] : []
+        )));
+
+        $pengecekan = [];
+        if (is_array($decoded['pengecekan_silang'] ?? null)) {
+            foreach ($decoded['pengecekan_silang'] as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $status = (string) ($item['status'] ?? 'perlu_perhatian');
+                if (!in_array($status, ['sesuai', 'perlu_perhatian', 'kurang_jelas'], true)) {
+                    $status = 'perlu_perhatian';
+                }
+                $aspek = trim(strip_tags((string) ($item['aspek'] ?? 'Aspek Verifikasi')));
+                $catatan = trim(strip_tags((string) ($item['catatan'] ?? '')));
+                if ($catatan !== '') {
+                    $pengecekan[] = [
+                        'aspek' => $aspek !== '' ? $aspek : 'Aspek Verifikasi',
+                        'status' => $status,
+                        'catatan' => $catatan,
+                    ];
+                }
+            }
+        }
+
+        $kesimpulan = trim(strip_tags((string) ($decoded['kesimpulan'] ?? '')));
+        $saranRevisi = array_values(array_filter(array_map(
+            fn ($item): string => trim(strip_tags((string) $item)),
+            is_array($decoded['saran_poin_revisi'] ?? null) ? $decoded['saran_poin_revisi'] : []
+        )));
+
+        if (empty($ringkasan) && empty($pengecekan)) {
+            throw new RuntimeException('AI tidak mengembalikan ringkasan atau hasil pemeriksaan yang lengkap.', 502);
+        }
+
+        return [
+            'ringkasan' => array_slice($ringkasan, 0, 5),
+            'pengecekan_silang' => array_slice($pengecekan, 0, 5),
+            'kesimpulan' => $kesimpulan,
+            'saran_poin_revisi' => array_slice($saranRevisi, 0, 5),
+        ];
+    }
+
+    private function sanitizePlainText(string $rawText): string
+    {
+        $cleaned = trim($rawText);
+        $cleaned = preg_replace('/^```(?:\w+)?\s*/i', '', $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/\s*```$/', '', $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/<br\s*\/?>/i', "\n", $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/<\/(?:p|div|li)>/i', "\n", $cleaned) ?? $cleaned;
+        $cleaned = html_entity_decode(strip_tags($cleaned), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $cleaned = str_replace(['**', '__'], '', $cleaned);
+        $cleaned = preg_replace("/\n{3,}/", "\n\n", $cleaned) ?? $cleaned;
+
+        return trim($cleaned);
     }
 }

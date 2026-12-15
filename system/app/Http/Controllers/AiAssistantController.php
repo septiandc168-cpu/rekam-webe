@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LaporanKegiatan;
 use App\Models\RencanaKegiatan;
 use App\Services\AiAssistantService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,15 +28,9 @@ class AiAssistantController extends Controller
             return response()->json(['message' => 'Sesi login telah berakhir. Silakan login kembali.'], 401);
         }
 
-        // Batasi kuota permintaan AI per user (30 permintaan / jam)
         $rateKey = 'ai-assist:' . $user->id;
-        if (RateLimiter::tooManyAttempts($rateKey, 30)) {
-            $seconds = RateLimiter::availableIn($rateKey);
-            $minutes = max(1, (int) ceil($seconds / 60));
-
-            return response()->json([
-                'message' => "Batas penggunaan asisten AI tercapai. Silakan coba lagi dalam {$minutes} menit.",
-            ], 429);
+        if ($limitResponse = $this->checkRateLimit($rateKey)) {
+            return $limitResponse;
         }
 
         $validated = $request->validate([
@@ -99,11 +95,229 @@ class AiAssistantController extends Controller
                 'remaining' => RateLimiter::remaining($rateKey, 30),
             ]);
         } catch (RuntimeException $e) {
-            $status = in_array($e->getCode(), [429, 502, 503], true) ? $e->getCode() : 500;
+            return $this->errorResponse($e);
+        }
+    }
+
+    /**
+     * Hasilkan ringkasan & pemeriksaan konsistensi pengajuan untuk Admin.
+     */
+    public function reviewSubmission(Request $request): JsonResponse
+    {
+        if ($guard = $this->ensureAdmin($request)) {
+            return $guard;
+        }
+
+        $rateKey = 'ai-assist:' . $request->user()->id;
+        if ($limitResponse = $this->checkRateLimit($rateKey)) {
+            return $limitResponse;
+        }
+
+        $validated = $request->validate([
+            'type' => ['required', 'string', Rule::in(['rencana', 'laporan'])],
+            'id' => ['required', 'string', 'max:100'],
+        ]);
+
+        $data = $this->loadSubmissionData($validated['type'], $validated['id']);
+        if ($data === null) {
+            return response()->json(['message' => 'Data pengajuan tidak ditemukan.'], 404);
+        }
+
+        try {
+            RateLimiter::hit($rateKey, 3600);
+            $analysis = $this->aiService->reviewSubmission($validated['type'], $data);
 
             return response()->json([
-                'message' => $e->getMessage(),
-            ], $status);
+                'analysis' => $analysis,
+                'remaining' => RateLimiter::remaining($rateKey, 30),
+            ]);
+        } catch (RuntimeException $e) {
+            return $this->errorResponse($e);
         }
+    }
+
+    /**
+     * Buat draf catatan revisi formal untuk modal Minta Revisi Admin.
+     */
+    public function draftRevision(Request $request): JsonResponse
+    {
+        if ($guard = $this->ensureAdmin($request)) {
+            return $guard;
+        }
+
+        $rateKey = 'ai-assist:' . $request->user()->id;
+        if ($limitResponse = $this->checkRateLimit($rateKey)) {
+            return $limitResponse;
+        }
+
+        $validated = $request->validate([
+            'type' => ['required', 'string', Rule::in(['rencana', 'laporan'])],
+            'id' => ['required', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'findings' => ['nullable', 'array', 'max:10'],
+            'findings.*' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $data = $this->loadSubmissionData($validated['type'], $validated['id']);
+        if ($data === null) {
+            return response()->json(['message' => 'Data pengajuan tidak ditemukan.'], 404);
+        }
+
+        try {
+            RateLimiter::hit($rateKey, 3600);
+            $draft = $this->aiService->draftRevisionNote(
+                $validated['type'],
+                $data,
+                (string) ($validated['notes'] ?? ''),
+                $validated['findings'] ?? []
+            );
+
+            return response()->json([
+                'draft' => $draft,
+                'remaining' => RateLimiter::remaining($rateKey, 30),
+            ]);
+        } catch (RuntimeException $e) {
+            return $this->errorResponse($e);
+        }
+    }
+
+    private function ensureAdmin(Request $request): ?JsonResponse
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['message' => 'Sesi login telah berakhir. Silakan login kembali.'], 401);
+        }
+
+        if ($user->role?->role_name !== 'admin') {
+            return response()->json(['message' => 'Akses ditolak. Fitur verifikasi AI hanya tersedia untuk Admin.'], 403);
+        }
+
+        return null;
+    }
+
+    private function checkRateLimit(string $rateKey): ?JsonResponse
+    {
+        if (!RateLimiter::tooManyAttempts($rateKey, 30)) {
+            return null;
+        }
+
+        $seconds = RateLimiter::availableIn($rateKey);
+        $minutes = max(1, (int) ceil($seconds / 60));
+
+        return response()->json([
+            'message' => "Batas penggunaan asisten AI tercapai. Silakan coba lagi dalam {$minutes} menit.",
+        ], 429);
+    }
+
+    private function errorResponse(RuntimeException $e): JsonResponse
+    {
+        $status = in_array($e->getCode(), [429, 502, 503], true) ? $e->getCode() : 500;
+
+        return response()->json(['message' => $e->getMessage()], $status);
+    }
+
+    private function loadSubmissionData(string $type, string $uuid): ?array
+    {
+        if ($type === 'rencana') {
+            $rencana = RencanaKegiatan::where('uuid', $uuid)->first();
+            if (!$rencana) {
+                return null;
+            }
+
+            $waktu = $this->formatDateRange($rencana->tanggal_mulai, $rencana->tanggal_selesai);
+            $hasAnggaran = !empty($rencana->anggaran_kegiatan) && (is_string($rencana->anggaran_kegiatan) || !empty($rencana->anggaran_kegiatan['path'] ?? null));
+            $fotoCount = $this->countAttachments($rencana->foto);
+            $dokumenCount = $this->countAttachments($rencana->dokumen);
+
+            return [
+                'nama_kegiatan' => $rencana->nama_kegiatan,
+                'jenis_kegiatan' => $rencana->getJenisKegiatanLabel(),
+                'lokasi' => $rencana->desa ?: ($rencana->lat && $rencana->lng ? "{$rencana->lat}, {$rencana->lng}" : ''),
+                'waktu' => $waktu,
+                'estimasi_peserta' => $rencana->estimasi_peserta ? "{$rencana->estimasi_peserta} orang" : '',
+                'deskripsi' => (string) $rencana->deskripsi,
+                'tujuan' => (string) $rencana->tujuan,
+                'rincian_kebutuhan' => (string) $rencana->rincian_kebutuhan,
+                'lampiran_info' => sprintf(
+                    'File anggaran: %s; Foto rencana: %d file; Dokumen pendukung: %d file.',
+                    $hasAnggaran ? 'tersedia' : 'belum ada',
+                    $fotoCount,
+                    $dokumenCount
+                ),
+            ];
+        }
+
+        $laporan = LaporanKegiatan::with('rencanaKegiatan')->where('uuid', $uuid)->first();
+        if (!$laporan) {
+            return null;
+        }
+
+        $rencana = $laporan->rencanaKegiatan;
+        $isLangsung = $laporan->isDarurat();
+
+        return [
+            'tipe_laporan' => $isLangsung ? 'Laporan Kegiatan Langsung (Tanpa Rencana Awal)' : 'Laporan Realisasi dari Rencana Disetujui',
+            'nama_kegiatan' => $isLangsung ? ($laporan->judul_kegiatan ?? '') : ($rencana?->nama_kegiatan ?? ''),
+            'lokasi' => $isLangsung ? ($laporan->lokasi_kegiatan ?? '') : ($rencana?->desa ?? ''),
+            'waktu_realisasi' => $this->formatDateRange($laporan->realisasi_tanggal_mulai, $laporan->realisasi_tanggal_selesai),
+            'peserta_realisasi' => $laporan->realisasi_peserta ? "{$laporan->realisasi_peserta} orang" : '',
+            'rencana_waktu' => $rencana ? $this->formatDateRange($rencana->tanggal_mulai, $rencana->tanggal_selesai) : '-',
+            'rencana_peserta' => $rencana?->estimasi_peserta ? "{$rencana->estimasi_peserta} orang" : '-',
+            'rencana_tujuan' => $rencana?->tujuan ?? '-',
+            'deskripsi' => $isLangsung ? (string) $laporan->deskripsi : (string) ($rencana?->deskripsi ?? ''),
+            'rangkaian_kegiatan' => (string) $laporan->rangkaian_kegiatan,
+            'profil_peserta' => (string) $laporan->profil_peserta,
+            'hasil_dicapai' => (string) $laporan->hasil_dicapai,
+            'output_nyata' => (string) $laporan->output_nyata,
+            'dampak_awal' => (string) $laporan->dampak_awal,
+            'kendala' => (string) $laporan->kendala,
+            'solusi' => (string) $laporan->solusi,
+            'evaluasi_rekomendasi' => (string) $laporan->evaluasi_rekomendasi,
+            'lampiran_info' => sprintf(
+                'Foto kegiatan: %d; Daftar hadir: %d; Materi: %d; Berita acara: %d; Notulen: %d.',
+                $this->countAttachments($laporan->foto_kegiatan),
+                $this->countAttachments($laporan->daftar_hadir),
+                $this->countAttachments($laporan->materi),
+                $this->countAttachments($laporan->berita_acara),
+                $this->countAttachments($laporan->notulen)
+            ),
+        ];
+    }
+
+    private function formatDateRange($start, $end): string
+    {
+        if (empty($start)) {
+            return '';
+        }
+        $startStr = Carbon::parse($start)->format('d M Y');
+        if (!empty($end) && (string) $end !== (string) $start) {
+            return $startStr . ' s/d ' . Carbon::parse($end)->format('d M Y');
+        }
+
+        return $startStr;
+    }
+
+    private function countAttachments($files): int
+    {
+        if (empty($files)) {
+            return 0;
+        }
+        if (is_string($files)) {
+            $files = json_decode($files, true) ?? [];
+        }
+        if (!is_array($files)) {
+            return 0;
+        }
+
+        return count(array_filter($files, function ($item): bool {
+            if (is_string($item)) {
+                return trim($item) !== '';
+            }
+            if (is_array($item)) {
+                return !empty($item['path']) || !empty($item['original_name']);
+            }
+
+            return !empty($item);
+        }));
     }
 }

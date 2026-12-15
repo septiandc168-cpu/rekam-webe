@@ -607,6 +607,8 @@
             </div>
         @endif
 
+        <x-ai-admin-review type="laporan" :model="$laporanKegiatan" />
+
         <!-- Grid Layout 8-4 -->
         <div class="row">
             <!-- Kolom Kiri: Informasi Evaluasi Utama -->

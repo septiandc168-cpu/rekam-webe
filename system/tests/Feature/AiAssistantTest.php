@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Role;
 use App\Models\User;
+use App\Services\AiAssistantService;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -10,13 +12,17 @@ use Tests\TestCase;
 
 class AiAssistantTest extends TestCase
 {
-    private function makeUser(int $id = 1): User
+    private function makeUser(int $id = 1, string $roleName = 'anggota'): User
     {
         $user = new User([
-            'name' => 'Test Anggota',
-            'email' => "anggota{$id}@example.com",
+            'name' => 'Test ' . ucfirst($roleName),
+            'email' => "{$roleName}{$id}@example.com",
         ]);
         $user->id = $id;
+
+        $role = new Role();
+        $role->role_name = $roleName;
+        $user->setRelation('role', $role);
 
         return $user;
     }
@@ -196,6 +202,132 @@ class AiAssistantTest extends TestCase
                 && str_contains($prompt, 'Kolom Target: Tujuan Kegiatan')
                 && str_contains($prompt, 'DILARANG menulis judul dokumen')
                 && str_contains($prompt, '- Isi Deskripsi Kegiatan: Kegiatan sosialisasi pemilahan sampah organik dan anorganik bagi siswa SMP.');
+        });
+    }
+
+    public function test_non_admin_cannot_access_admin_ai_verification_endpoints(): void
+    {
+        $anggota = $this->makeUser(201, 'anggota');
+
+        $reviewRes = $this->actingAs($anggota)->postJson(route('ai.review-submission'), [
+            'type' => 'rencana',
+            'id' => '00000000-0000-0000-0000-000000000001',
+        ]);
+        $reviewRes->assertStatus(403);
+
+        $draftRes = $this->actingAs($anggota)->postJson(route('ai.draft-revision'), [
+            'type' => 'laporan',
+            'id' => '00000000-0000-0000-0000-000000000001',
+        ]);
+        $draftRes->assertStatus(403);
+    }
+
+    public function test_review_submission_parses_structured_json_and_compares_laporan_with_rencana(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaTestKey123');
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => "```json\n" . json_encode([
+                                'ringkasan' => [
+                                    'Kegiatan patroli dilaksanakan di Pantai Cempedak oleh 25 peserta.',
+                                    'Ditemukan 2 sarang penyu yang berhasil diamankan.',
+                                ],
+                                'pengecekan_silang' => [
+                                    [
+                                        'aspek' => 'Kesesuaian Realisasi vs Rencana',
+                                        'status' => 'sesuai',
+                                        'catatan' => 'Hasil patroli menjawab tujuan pelestarian sarang penyu.',
+                                    ],
+                                    [
+                                        'aspek' => 'Keselarasan Kendala & Solusi',
+                                        'status' => 'perlu_perhatian',
+                                        'catatan' => 'Solusi belum merinci penanganan ombak pasang tinggi.',
+                                    ],
+                                ],
+                                'kesimpulan' => 'Laporan cukup lengkap namun penjelasan solusi perlu diperjelas.',
+                                'saran_poin_revisi' => [
+                                    'Perjelas langkah mitigasi saat terjadi ombak pasang tinggi di bagian Solusi.',
+                                ],
+                            ]) . "\n```",
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        /** @var AiAssistantService $service */
+        $service = app(AiAssistantService::class);
+        $analysis = $service->reviewSubmission('laporan', [
+            'tipe_laporan' => 'Laporan Realisasi dari Rencana Disetujui',
+            'nama_kegiatan' => 'Patroli Penyu Pantai Cempedak',
+            'lokasi' => 'Pantai Cempedak',
+            'waktu_realisasi' => '10 Nov 2026',
+            'peserta_realisasi' => '25 orang',
+            'rencana_tujuan' => 'Melindungi sarang penyu dari ancaman predator dan pasang laut.',
+            'hasil_dicapai' => 'Ditemukan 2 sarang penyu dalam kondisi aman.',
+            'kendala' => 'Ombak pasang tinggi saat malam patroli.',
+            'solusi' => 'Tim berkoordinasi dengan warga sekitar.',
+            'lampiran_info' => 'Foto kegiatan: 4; Daftar hadir: 1; Materi: 0; Berita acara: 1; Notulen: 0.',
+        ]);
+
+        $this->assertCount(2, $analysis['ringkasan']);
+        $this->assertSame('sesuai', $analysis['pengecekan_silang'][0]['status']);
+        $this->assertSame('perlu_perhatian', $analysis['pengecekan_silang'][1]['status']);
+        $this->assertCount(1, $analysis['saran_poin_revisi']);
+
+        Http::assertSent(function ($request) {
+            $prompt = $request->data()['contents'][0]['parts'][0]['text'] ?? '';
+
+            return str_contains($prompt, '- Tujuan Rencana Awal: Melindungi sarang penyu')
+                && str_contains($prompt, '- Kendala yang Dihadapi: Ombak pasang tinggi')
+                && str_contains($prompt, '- Solusi yang Dilakukan: Tim berkoordinasi dengan warga sekitar.')
+                && str_contains($prompt, '- Metadata Lampiran: Foto kegiatan: 4');
+        });
+    }
+
+    public function test_draft_revision_note_returns_clean_plain_text_and_includes_admin_notes(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaTestKey123');
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => "<p>Yth. Pelaksana,</p><p>**Mohon lengkapi**:</p>\n1. Perjelas rincian anggaran.<br>2. Unggah daftar hadir.",
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        /** @var AiAssistantService $service */
+        $service = app(AiAssistantService::class);
+        $draft = $service->draftRevisionNote(
+            'rencana',
+            [
+                'nama_kegiatan' => 'Edukasi Konservasi Mangrove',
+                'lokasi' => 'Desa Kendawangan',
+                'deskripsi' => 'Pelatihan penanaman mangrove untuk pemuda desa.',
+            ],
+            'tolong perjelas rab konsumsi',
+            ['Rincian kebutuhan belum mencantumkan satuan perlengkapan.']
+        );
+
+        $this->assertStringNotContainsString('<p>', $draft);
+        $this->assertStringNotContainsString('**', $draft);
+        $this->assertStringContainsString('Mohon lengkapi:', $draft);
+        $this->assertStringContainsString('1. Perjelas rincian anggaran.', $draft);
+
+        Http::assertSent(function ($request) {
+            $prompt = $request->data()['contents'][0]['parts'][0]['text'] ?? '';
+
+            return str_contains($prompt, 'tolong perjelas rab konsumsi')
+                && str_contains($prompt, 'Rincian kebutuhan belum mencantumkan satuan perlengkapan.');
         });
     }
 }

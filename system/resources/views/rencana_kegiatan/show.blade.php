@@ -491,6 +491,8 @@
         </div>
     </div>
 
+    <x-ai-admin-review type="rencana" :model="$rencana_kegiatan" />
+
     <!-- Grid Layout 8-4 -->
     <div class="row">
         <!-- Kolom Kiri: Informasi Utama -->

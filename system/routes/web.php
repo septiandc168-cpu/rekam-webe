@@ -105,6 +105,8 @@ Route::middleware('auth')->group(function () {
 
     // AI Assistant Routes
     Route::post('/ai/assist-narrative', [App\Http\Controllers\AiAssistantController::class, 'assistNarrative'])->name('ai.assist-narrative');
+    Route::post('/ai/review-submission', [App\Http\Controllers\AiAssistantController::class, 'reviewSubmission'])->name('ai.review-submission');
+    Route::post('/ai/draft-revision', [App\Http\Controllers\AiAssistantController::class, 'draftRevision'])->name('ai.draft-revision');
 });
 
 Route::fallback(function () {
