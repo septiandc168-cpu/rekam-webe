@@ -68,6 +68,12 @@
     .btn-ai-undo:hover:not(:disabled) {
         background-color: #ffedd5;
     }
+
+    @media (min-width: 768px) {
+        textarea[name="profil_peserta"] + .note-editor .note-editable {
+            min-height: var(--profil-peserta-min-height, 161px);
+        }
+    }
 </style>
 
 <script>
@@ -305,6 +311,27 @@
                     showAiToast('info', 'Teks dikembalikan ke versi sebelumnya.');
                 }
             });
+        });
+
+        // Sejajarkan tinggi kotak editor Profil Peserta dengan kotak sebelah yang memiliki bar AI
+        document.querySelectorAll('form textarea[name="profil_peserta"]').forEach(function(profilTextarea) {
+            const row = profilTextarea.closest('.row');
+            const siblingBar = row ? row.querySelector('.ai-helper-bar') : null;
+            if (!row || !siblingBar) return;
+
+            const syncHeight = function() {
+                if (siblingBar.offsetHeight === 0) return;
+                const marginBottom = parseFloat(window.getComputedStyle(siblingBar).marginBottom) || 0;
+                const extraHeight = Math.round(siblingBar.offsetHeight + marginBottom);
+                row.style.setProperty('--profil-peserta-min-height', `${120 + extraHeight}px`);
+            };
+
+            syncHeight();
+            if (typeof ResizeObserver !== 'undefined') {
+                new ResizeObserver(syncHeight).observe(siblingBar);
+            } else {
+                window.addEventListener('resize', syncHeight);
+            }
         });
     });
 </script>
