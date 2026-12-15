@@ -19,6 +19,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class RencanaKegiatanController extends Controller
 {
+    private const ALLOWED_DOCUMENT_MIMES = 'pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z,jpg,jpeg,png,webp,gif,bmp,heic,heif';
+
     /**
      * Helper: kirim notifikasi ke semua user ber-role admin
      */
@@ -203,8 +205,8 @@ class RencanaKegiatanController extends Controller
                 'foto' => 'nullable|array',
                 'foto.*' => 'file|mimes:jpg,jpeg,png,webp,gif,bmp,svg,heic,heif|max:51200',
                 'dokumen' => 'nullable|array',
-                'dokumen.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z|max:51200',
-                'anggaran_kegiatan' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z|max:51200',
+                'dokumen.*' => 'file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
+                'anggaran_kegiatan' => 'nullable|file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
             ];
 
             $messages = [
@@ -237,8 +239,8 @@ class RencanaKegiatanController extends Controller
                 'foto' => 'nullable|array',
                 'foto.*' => 'file|mimes:jpg,jpeg,png,webp,gif,bmp,svg,heic,heif|max:51200',
                 'dokumen' => 'nullable|array',
-                'dokumen.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z,jpg,jpeg,png,webp,gif,bmp,heic,heif|max:51200',
-                'anggaran_kegiatan' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z,jpg,jpeg,png,webp,gif,bmp,heic,heif|max:51200',
+                'dokumen.*' => 'file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
+                'anggaran_kegiatan' => 'required|file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
             ];
 
             $messages = [
@@ -278,8 +280,8 @@ class RencanaKegiatanController extends Controller
                 'foto' => 'nullable|array',
                 'foto.*' => 'file|mimes:jpg,jpeg,png,webp,gif,bmp,svg,heic,heif|max:51200',
                 'dokumen' => 'nullable|array',
-                'dokumen.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z,jpg,jpeg,png,webp,gif,bmp,heic,heif|max:51200',
-                'anggaran_kegiatan' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z,jpg,jpeg,png,webp,gif,bmp,heic,heif|max:51200',
+                'dokumen.*' => 'file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
+                'anggaran_kegiatan' => 'required|file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
             ];
 
             $messages = [
@@ -470,12 +472,12 @@ class RencanaKegiatanController extends Controller
                 'foto' => 'nullable|array',
                 'foto.*' => 'file|mimes:jpg,jpeg,png,webp,gif,bmp,svg,heic,heif|max:51200',
                 'dokumen' => 'nullable|array',
-                'dokumen.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z|max:51200',
+                'dokumen.*' => 'file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
                 'remove_foto' => 'nullable|array',
                 'remove_foto.*' => 'string',
                 'remove_dokumen' => 'nullable|array',
                 'remove_dokumen.*' => 'string',
-                'anggaran_kegiatan' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z|max:51200',
+                'anggaran_kegiatan' => 'nullable|file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
                 'remove_anggaran_kegiatan' => 'nullable|string',
             ];
 
@@ -509,12 +511,12 @@ class RencanaKegiatanController extends Controller
                 'foto' => 'nullable|array',
                 'foto.*' => 'file|mimes:jpg,jpeg,png,webp,gif,bmp,svg,heic,heif|max:51200',
                 'dokumen' => 'nullable|array',
-                'dokumen.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z,jpg,jpeg,png,webp,gif,bmp,heic,heif|max:51200',
+                'dokumen.*' => 'file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
                 'remove_foto' => 'nullable|array',
                 'remove_foto.*' => 'string',
                 'remove_dokumen' => 'nullable|array',
                 'remove_dokumen.*' => 'string',
-                'anggaran_kegiatan' => $hasExistingAnggaran ? 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z,jpg,jpeg,png,webp,gif,bmp,heic,heif|max:51200' : 'required|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,zip,rar,7z,jpg,jpeg,png,webp,gif,bmp,heic,heif|max:51200',
+                'anggaran_kegiatan' => ($hasExistingAnggaran ? 'nullable' : 'required') . '|file|mimes:' . self::ALLOWED_DOCUMENT_MIMES . '|max:51200',
                 'remove_anggaran_kegiatan' => 'nullable|string',
             ];
 
