@@ -180,10 +180,13 @@
             };
         }
 
+        const excludedFields = new Set(['rincian_kebutuhan']);
+
         editors.forEach(function(textarea) {
             const fieldName = textarea.getAttribute('name');
             const form = textarea.closest('form');
             if (!fieldName || !form) return;
+            if (excludedFields.has(fieldName) || textarea.dataset.aiAssist === 'false') return;
 
             // Hindari duplikasi bar jika script terpanggil ulang
             if (textarea.previousElementSibling && textarea.previousElementSibling.classList.contains('ai-helper-bar')) {
