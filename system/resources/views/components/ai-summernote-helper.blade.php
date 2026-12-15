@@ -220,13 +220,14 @@
 
             if (!textarea.parentNode.querySelector('.ai-helper-smalltext')) {
                 const hasRencanaContext = Boolean(getRencanaUuid(form));
+                const aiActionGuide = hasRencanaContext
+                    ? 'klik <strong>Buat Draf AI</strong> langsung berdasarkan rencana kegiatan, atau tulis poin realisasi lalu klik <strong>Buat Draf AI</strong> / <strong>Rapikan Bahasa</strong>'
+                    : 'lengkapi data kegiatan atau tulis poin singkat terlebih dahulu, lalu klik <strong>Buat Draf AI</strong> atau <strong>Rapikan Bahasa</strong>';
                 const aiNote = document.createElement(existingSmall ? 'span' : 'small');
                 aiNote.className = existingSmall
                     ? 'ai-helper-smalltext d-block mt-1'
                     : 'ai-helper-smalltext text-muted d-block mt-1';
-                aiNote.innerHTML = hasRencanaContext
-                    ? '<i class="fas fa-magic mr-1 text-navy"></i>Untuk bantuan AI, klik <strong>Buat Draf AI</strong> langsung berdasarkan rencana kegiatan, atau tulis poin realisasi lalu klik <strong>Buat Draf AI</strong> / <strong>Rapikan Bahasa</strong>.'
-                    : '<i class="fas fa-magic mr-1 text-navy"></i>Untuk bantuan AI, lengkapi data kegiatan atau tulis poin singkat terlebih dahulu, lalu klik <strong>Buat Draf AI</strong> atau <strong>Rapikan Bahasa</strong>.';
+                aiNote.innerHTML = `<i class="fas fa-magic mr-1 text-navy"></i>Untuk bantuan AI, ${aiActionGuide}. Periksa dan sesuaikan terlebih dahulu hasil draf AI sebelum disimpan.`;
                 (existingSmall || textarea.parentNode).appendChild(aiNote);
             }
 
