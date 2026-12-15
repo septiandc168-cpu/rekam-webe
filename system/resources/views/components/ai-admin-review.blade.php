@@ -19,6 +19,11 @@
             border-bottom: 1px solid #e2e8f0;
         }
 
+        .ai-review-header::after {
+            display: none;
+            content: none;
+        }
+
         .ai-review-check-item {
             border-left: 3px solid #cbd5e1;
             background-color: #f8fafc;
@@ -80,7 +85,7 @@
                     Ringkasan otomatis &amp; pemeriksaan konsistensi untuk membantu review Admin.
                 </small>
             </div>
-            <div class="d-flex align-items-center flex-shrink-0" style="gap: 6px;">
+            <div class="d-flex align-items-center flex-shrink-0 ml-sm-auto" style="gap: 6px;">
                 <button type="button" class="btn btn-sm bg-navy text-white font-weight-bold" id="btn-ai-analyze-submission">
                     <i class="fas fa-search mr-1"></i> Analisis AI
                 </button>
