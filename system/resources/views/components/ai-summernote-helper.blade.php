@@ -180,7 +180,7 @@
             };
         }
 
-        const excludedFields = new Set(['rincian_kebutuhan']);
+        const excludedFields = new Set(['rincian_kebutuhan', 'profil_peserta']);
 
         editors.forEach(function(textarea) {
             const fieldName = textarea.getAttribute('name');
