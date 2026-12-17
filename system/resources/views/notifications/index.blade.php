@@ -167,8 +167,13 @@
                                                 </h6>
 
                                                 @if(!empty($keterangan))
-                                                    <div class="p-2 rounded bg-white border mt-2 text-muted" style="font-size: 0.88rem; border-color: #e2e8f0 !important;">
-                                                        <i class="fas fa-info-circle text-navy mr-1"></i> {{ $keterangan }}
+                                                    <div class="mt-2 p-2 rounded bg-white border" style="border-color: #e2e8f0 !important;">
+                                                        <strong class="d-block text-dark mb-1" style="font-size: 0.8rem;">
+                                                            <i class="fas fa-comment-dots mr-1" style="color: {{ $iconColor }};"></i> Catatan:
+                                                        </strong>
+                                                        <div class="text-dark" style="font-size: 0.88rem; line-height: 1.5; overflow-wrap: anywhere;">
+                                                            {!! nl2br(e($keterangan)) !!}
+                                                        </div>
                                                     </div>
                                                 @endif
 
