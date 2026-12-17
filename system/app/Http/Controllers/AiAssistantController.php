@@ -8,6 +8,7 @@ use App\Services\AiAssistantService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use RuntimeException;
@@ -46,10 +47,14 @@ class AiAssistantController extends Controller
             'context.tanggal_mulai' => ['nullable', 'string', 'max:50'],
             'context.tanggal_selesai' => ['nullable', 'string', 'max:50'],
             'context.peserta' => ['nullable', 'string', 'max:50'],
+            'context.kelompok' => ['nullable', 'string', 'max:255'],
+            'context.deskripsi_rencana' => ['nullable', 'string', 'max:1500'],
             'context.deskripsi_terisi' => ['nullable', 'string', 'max:1500'],
             'context.tujuan_terisi' => ['nullable', 'string', 'max:1500'],
             'context.rangkaian_terisi' => ['nullable', 'string', 'max:1500'],
             'context.hasil_terisi' => ['nullable', 'string', 'max:1500'],
+            'context.output_terisi' => ['nullable', 'string', 'max:1500'],
+            'context.dampak_terisi' => ['nullable', 'string', 'max:1500'],
             'context.kendala_terisi' => ['nullable', 'string', 'max:1500'],
         ]);
 
@@ -64,6 +69,8 @@ class AiAssistantController extends Controller
                 $context['nama_kegiatan'] = $context['nama_kegiatan'] ?? $rencana->nama_kegiatan;
                 $context['jenis_kegiatan'] = $context['jenis_kegiatan'] ?? $rencana->getJenisKegiatanLabel();
                 $context['lokasi'] = $context['lokasi'] ?? $rencana->desa;
+                $context['kelompok'] = $context['kelompok'] ?? $rencana->kelompok;
+                $context['deskripsi_rencana'] = $rencana->deskripsi;
                 $context['tujuan_rencana'] = $rencana->tujuan;
             }
         }
@@ -108,14 +115,10 @@ class AiAssistantController extends Controller
             return $guard;
         }
 
-        $rateKey = 'ai-assist:' . $request->user()->id;
-        if ($limitResponse = $this->checkRateLimit($rateKey)) {
-            return $limitResponse;
-        }
-
         $validated = $request->validate([
             'type' => ['required', 'string', Rule::in(['rencana', 'laporan'])],
             'id' => ['required', 'string', 'max:100'],
+            'force' => ['nullable', 'boolean'],
         ]);
 
         $data = $this->loadSubmissionData($validated['type'], $validated['id']);
@@ -123,12 +126,33 @@ class AiAssistantController extends Controller
             return response()->json(['message' => 'Data pengajuan tidak ditemukan.'], 404);
         }
 
+        $rateKey = 'ai-assist:' . $request->user()->id;
+        $force = (bool) ($validated['force'] ?? false);
+        $cacheKey = 'ai-review:' . $validated['type'] . ':' . $validated['id'] . ':' . ($data['cache_version'] ?? '0');
+
+        if (!$force) {
+            $cachedAnalysis = Cache::get($cacheKey);
+            if (is_array($cachedAnalysis)) {
+                return response()->json([
+                    'analysis' => $cachedAnalysis,
+                    'cached' => true,
+                    'remaining' => RateLimiter::remaining($rateKey, 30),
+                ]);
+            }
+        }
+
+        if ($limitResponse = $this->checkRateLimit($rateKey)) {
+            return $limitResponse;
+        }
+
         try {
             RateLimiter::hit($rateKey, 3600);
             $analysis = $this->aiService->reviewSubmission($validated['type'], $data);
+            Cache::put($cacheKey, $analysis, now()->addHours(24));
 
             return response()->json([
                 'analysis' => $analysis,
+                'cached' => false,
                 'remaining' => RateLimiter::remaining($rateKey, 30),
             ]);
         } catch (RuntimeException $e) {
@@ -230,6 +254,7 @@ class AiAssistantController extends Controller
             $dokumenCount = $this->countAttachments($rencana->dokumen);
 
             return [
+                'cache_version' => (string) optional($rencana->updated_at)->timestamp,
                 'nama_kegiatan' => $rencana->nama_kegiatan,
                 'jenis_kegiatan' => $rencana->getJenisKegiatanLabel(),
                 'lokasi' => $rencana->desa ?: ($rencana->lat && $rencana->lng ? "{$rencana->lat}, {$rencana->lng}" : ''),
@@ -239,7 +264,7 @@ class AiAssistantController extends Controller
                 'tujuan' => (string) $rencana->tujuan,
                 'rincian_kebutuhan' => (string) $rencana->rincian_kebutuhan,
                 'lampiran_info' => sprintf(
-                    'File anggaran: %s; Foto rencana: %d file; Dokumen pendukung: %d file.',
+                    'File anggaran (wajib): %s; Foto rencana: %d file; Dokumen pendukung: %d file.',
                     $hasAnggaran ? 'tersedia' : 'belum ada',
                     $fotoCount,
                     $dokumenCount
@@ -254,17 +279,43 @@ class AiAssistantController extends Controller
 
         $rencana = $laporan->rencanaKegiatan;
         $isLangsung = $laporan->isDarurat();
+        $cacheVersion = (string) optional($laporan->updated_at)->timestamp . '-' . (string) optional($rencana?->updated_at)->timestamp;
+
+        if ($isLangsung) {
+            return [
+                'cache_version' => $cacheVersion,
+                'is_langsung' => true,
+                'tipe_laporan' => 'Laporan Kegiatan Langsung (Tanpa Rencana Awal)',
+                'nama_kegiatan' => $laporan->judul_kegiatan ?? '',
+                'lokasi' => $laporan->lokasi_kegiatan ?? '',
+                'waktu_realisasi' => $this->formatDateRange($laporan->realisasi_tanggal_mulai, $laporan->realisasi_tanggal_selesai),
+                'peserta_realisasi' => $laporan->realisasi_peserta ? "{$laporan->realisasi_peserta} orang" : '',
+                'deskripsi' => (string) $laporan->deskripsi,
+                'rangkaian_kegiatan' => (string) $laporan->rangkaian_kegiatan,
+                'profil_peserta' => (string) $laporan->profil_peserta,
+                'hasil_dicapai' => (string) $laporan->hasil_dicapai,
+                'evaluasi_rekomendasi' => (string) $laporan->evaluasi_rekomendasi,
+                'lampiran_info' => sprintf(
+                    'Foto kegiatan (wajib): %d file; Lampiran opsional -> Materi: %d file, Berita acara: %d file.',
+                    $this->countAttachments($laporan->foto_kegiatan),
+                    $this->countAttachments($laporan->materi),
+                    $this->countAttachments($laporan->berita_acara)
+                ),
+            ];
+        }
 
         return [
-            'tipe_laporan' => $isLangsung ? 'Laporan Kegiatan Langsung (Tanpa Rencana Awal)' : 'Laporan Realisasi dari Rencana Disetujui',
-            'nama_kegiatan' => $isLangsung ? ($laporan->judul_kegiatan ?? '') : ($rencana?->nama_kegiatan ?? ''),
-            'lokasi' => $isLangsung ? ($laporan->lokasi_kegiatan ?? '') : ($rencana?->desa ?? ''),
+            'cache_version' => $cacheVersion,
+            'is_langsung' => false,
+            'tipe_laporan' => 'Laporan Realisasi dari Rencana Disetujui',
+            'nama_kegiatan' => $rencana?->nama_kegiatan ?? '',
+            'lokasi' => $rencana?->desa ?? '',
             'waktu_realisasi' => $this->formatDateRange($laporan->realisasi_tanggal_mulai, $laporan->realisasi_tanggal_selesai),
             'peserta_realisasi' => $laporan->realisasi_peserta ? "{$laporan->realisasi_peserta} orang" : '',
             'rencana_waktu' => $rencana ? $this->formatDateRange($rencana->tanggal_mulai, $rencana->tanggal_selesai) : '-',
             'rencana_peserta' => $rencana?->estimasi_peserta ? "{$rencana->estimasi_peserta} orang" : '-',
             'rencana_tujuan' => $rencana?->tujuan ?? '-',
-            'deskripsi' => $isLangsung ? (string) $laporan->deskripsi : (string) ($rencana?->deskripsi ?? ''),
+            'deskripsi' => (string) ($rencana?->deskripsi ?? ''),
             'rangkaian_kegiatan' => (string) $laporan->rangkaian_kegiatan,
             'profil_peserta' => (string) $laporan->profil_peserta,
             'hasil_dicapai' => (string) $laporan->hasil_dicapai,
@@ -274,12 +325,11 @@ class AiAssistantController extends Controller
             'solusi' => (string) $laporan->solusi,
             'evaluasi_rekomendasi' => (string) $laporan->evaluasi_rekomendasi,
             'lampiran_info' => sprintf(
-                'Foto kegiatan: %d; Daftar hadir: %d; Materi: %d; Berita acara: %d; Notulen: %d.',
+                'Foto kegiatan (wajib): %d file; Daftar hadir (wajib): %d file; Materi (wajib): %d file; Berita acara (wajib): %d file.',
                 $this->countAttachments($laporan->foto_kegiatan),
                 $this->countAttachments($laporan->daftar_hadir),
                 $this->countAttachments($laporan->materi),
-                $this->countAttachments($laporan->berita_acara),
-                $this->countAttachments($laporan->notulen)
+                $this->countAttachments($laporan->berita_acara)
             ),
         ];
     }

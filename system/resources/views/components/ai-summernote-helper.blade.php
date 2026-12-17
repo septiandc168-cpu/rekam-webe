@@ -177,10 +177,13 @@
                     tanggal_mulai: getVal('input[name="tanggal_mulai"]') || getVal('input[name="realisasi_tanggal_mulai"]') || null,
                     tanggal_selesai: getVal('input[name="tanggal_selesai"]') || getVal('input[name="realisasi_tanggal_selesai"]') || null,
                     peserta: getVal('input[name="estimasi_peserta"]') || getVal('input[name="realisasi_peserta"]') || null,
+                    kelompok: getVal('input[name="kelompok"]') || null,
                     deskripsi_terisi: getNarrativeSnippet('deskripsi'),
                     tujuan_terisi: getNarrativeSnippet('tujuan'),
                     rangkaian_terisi: getNarrativeSnippet('rangkaian_kegiatan'),
                     hasil_terisi: getNarrativeSnippet('hasil_dicapai'),
+                    output_terisi: getNarrativeSnippet('output_nyata'),
+                    dampak_terisi: getNarrativeSnippet('dampak_awal'),
                     kendala_terisi: getNarrativeSnippet('kendala'),
                 }
             };

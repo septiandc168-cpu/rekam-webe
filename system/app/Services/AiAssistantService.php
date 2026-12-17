@@ -102,7 +102,9 @@ class AiAssistantService
         $rawText = $this->callGemini(
             $prompt,
             $mode === 'refine' ? 0.25 : 0.4,
-            512
+            512,
+            null,
+            $this->buildNarrativeSystemInstruction()
         );
         $cleanedHtml = $this->sanitizeOutputHtml($rawText);
 
@@ -121,7 +123,13 @@ class AiAssistantService
     public function reviewSubmission(string $type, array $data): array
     {
         $prompt = $this->buildReviewPrompt($type, $data);
-        $rawText = $this->callGemini($prompt, 0.2, 900, 'application/json');
+        $rawText = $this->callGemini(
+            $prompt,
+            0.2,
+            900,
+            'application/json',
+            $this->buildReviewSystemInstruction()
+        );
 
         return $this->parseReviewJson($rawText);
     }
@@ -134,7 +142,13 @@ class AiAssistantService
     public function draftRevisionNote(string $type, array $data, string $adminNotes = '', array $aiFindings = []): string
     {
         $prompt = $this->buildRevisionDraftPrompt($type, $data, $adminNotes, $aiFindings);
-        $rawText = $this->callGemini($prompt, 0.3, 450);
+        $rawText = $this->callGemini(
+            $prompt,
+            0.3,
+            400,
+            null,
+            $this->buildRevisionSystemInstruction()
+        );
         $cleaned = $this->sanitizePlainText($rawText);
 
         if ($cleaned === '') {
@@ -149,8 +163,13 @@ class AiAssistantService
      *
      * @throws RuntimeException
      */
-    private function callGemini(string $prompt, float $temperature, int $maxOutputTokens, ?string $responseMimeType = null): string
-    {
+    private function callGemini(
+        string $prompt,
+        float $temperature,
+        int $maxOutputTokens,
+        ?string $responseMimeType = null,
+        ?string $systemInstruction = null
+    ): string {
         $apiKey = trim((string) config('services.gemini.api_key'), " \t\n\r\0\x0B\"'");
         if ($apiKey === '') {
             throw new RuntimeException('Layanan AI belum dikonfigurasi. Silakan tambahkan GEMINI_API_KEY pada file .env sistem.', 503);
@@ -169,23 +188,32 @@ class AiAssistantService
             $generationConfig['responseMimeType'] = $responseMimeType;
         }
 
+        $payload = [
+            'contents' => [
+                [
+                    'role' => 'user',
+                    'parts' => [
+                        ['text' => $prompt],
+                    ],
+                ],
+            ],
+            'generationConfig' => $generationConfig,
+        ];
+        if ($systemInstruction !== null && trim($systemInstruction) !== '') {
+            $payload['systemInstruction'] = [
+                'parts' => [
+                    ['text' => $systemInstruction],
+                ],
+            ];
+        }
+
         try {
             $response = Http::timeout($timeout)
                 ->withHeaders([
                     'x-goog-api-key' => $apiKey,
                     'Content-Type' => 'application/json',
                 ])
-                ->post($endpoint, [
-                    'contents' => [
-                        [
-                            'role' => 'user',
-                            'parts' => [
-                                ['text' => $prompt],
-                            ],
-                        ],
-                    ],
-                    'generationConfig' => $generationConfig,
-                ]);
+                ->post($endpoint, $payload);
         } catch (\Throwable $e) {
             Log::error('Gemini API request exception', ['error' => $e->getMessage()]);
             throw new RuntimeException('Gagal menghubungi layanan AI. Periksa koneksi internet server dan coba lagi.', 502);
@@ -272,6 +300,15 @@ class AiAssistantService
         if (!empty($context['peserta'])) {
             $contextLines[] = '- Jumlah Peserta: ' . trim((string) $context['peserta']) . ' orang';
         }
+        if (!empty($context['kelompok'])) {
+            $contextLines[] = '- Kelompok / Komunitas Pelaksana: ' . trim((string) $context['kelompok']);
+        }
+        if (!empty($context['deskripsi_rencana'])) {
+            $deskripsiRencanaSnippet = $this->toPlainSnippet((string) $context['deskripsi_rencana'], 400);
+            if ($deskripsiRencanaSnippet !== '') {
+                $contextLines[] = '- Deskripsi Rencana Awal: ' . $deskripsiRencanaSnippet;
+            }
+        }
         if (!empty($context['tujuan_rencana'])) {
             $tujuanSnippet = $this->toPlainSnippet((string) $context['tujuan_rencana'], 450);
             if ($tujuanSnippet !== '') {
@@ -285,6 +322,8 @@ class AiAssistantService
             'tujuan_terisi' => 'Isi Tujuan Kegiatan',
             'rangkaian_terisi' => 'Isi Rangkaian Kegiatan',
             'hasil_terisi' => 'Isi Hasil Dicapai',
+            'output_terisi' => 'Isi Output Nyata',
+            'dampak_terisi' => 'Isi Dampak Awal',
             'kendala_terisi' => 'Isi Kendala Dihadapi',
         ];
         foreach ($relatedMap as $key => $label) {
@@ -373,28 +412,83 @@ PROMPT;
         return $cleaned;
     }
 
+    private function buildNarrativeSystemInstruction(): string
+    {
+        return <<<SYSTEM
+Anda adalah asisten penulisan profesional untuk Yayasan WeBe (organisasi konservasi lingkungan, edukasi, dan pemberdayaan masyarakat di Indonesia).
+Tugas Anda selalu mengisi SATU kolom input spesifik di editor Summernote secara ringkas, faktual, dan langsung siap pakai dalam 100% Bahasa Indonesia formal (EYD).
+DILARANG membuat dokumen lengkap, heading/sub-judul (seperti "I. Latar Belakang"), kalimat pengantar, atau mengarang angka/fakta di luar konteks pengguna.
+
+Contoh ideal (Kolom Target: Tujuan Kegiatan):
+<ul><li>Meningkatkan kesadaran siswa mengenai pemilahan sampah organik dan anorganik.</li><li>Membentuk kebiasaan pengelolaan sampah mandiri di lingkungan sekolah.</li></ul>
+SYSTEM;
+    }
+
+    private function buildReviewSystemInstruction(): string
+    {
+        return <<<SYSTEM
+Anda adalah asisten verifikator objektif untuk Admin Yayasan WeBe.
+Analisis pengajuan hanya berdasarkan kolom dan aturan form yang dikirim; jangan menuntut kolom atau lampiran yang tidak tersedia pada jenis form tersebut.
+Selalu kembalikan HANYA objek JSON valid berbahasa Indonesia formal (EYD).
+SYSTEM;
+    }
+
+    private function buildRevisionSystemInstruction(): string
+    {
+        return <<<SYSTEM
+Anda membantu Admin Yayasan WeBe menyusun catatan revisi yang ringkas, sopan, dan langsung ke inti perbaikan dalam teks biasa (plain text, tanpa HTML/markdown).
+Format baku wajib:
+1) Satu kalimat pembuka singkat dan sopan tanpa basa-basi panjang.
+2) Daftar poin perbaikan bernomor (1., 2., ...) yang spesifik, faktual, dan hanya menyinggung kolom/lampiran yang memang ada pada jenis form tersebut.
+3) Satu kalimat penutup singkat (tanpa tanda tangan/salam panjang).
+
+Contoh ideal:
+Mohon lakukan beberapa perbaikan berikut sebelum laporan diajukan kembali:
+
+1. Lengkapi bagian Deskripsi Kegiatan dengan gambaran singkat lokasi dan pelaksanaan di lapangan.
+2. Perjelas langkah penanganan pada kolom Solusi agar sesuai dengan kendala yang disebutkan.
+
+Silakan perbarui data di atas dan ajukan kembali untuk diverifikasi.
+SYSTEM;
+    }
+
     private function buildReviewPrompt(string $type, array $data): string
     {
-        $docLabel = $type === 'rencana' ? 'Pengajuan Rencana Kegiatan' : 'Pengajuan Laporan Kegiatan';
+        $isLangsung = $type === 'laporan' && !empty($data['is_langsung']);
+        $docLabel = match (true) {
+            $type === 'rencana' => 'Pengajuan Rencana Kegiatan',
+            $isLangsung => 'Pengajuan Laporan Kegiatan Langsung (Tanpa Rencana Awal)',
+            default => 'Pengajuan Laporan Realisasi dari Rencana Disetujui',
+        };
         $dataBlock = $this->buildSubmissionSummaryLines($type, $data);
 
-        $checkCriteria = $type === 'rencana'
-            ? <<<CRITERIA
+        if ($type === 'rencana') {
+            $checkCriteria = <<<CRITERIA
 Lakukan 3 pengecekan silang pada aspek berikut:
 1. "Kesesuaian Deskripsi & Tujuan": Apakah deskripsi umum selaras, spesifik, dan mendukung poin-poin tujuan kegiatan?
 2. "Kelayakan Waktu, Lokasi & Peserta": Apakah jadwal, lokasi, dan estimasi peserta masuk akal serta terdokumentasi dengan baik?
 3. "Kelengkapan Kebutuhan & Dokumen": Apakah rincian kebutuhan jelas dan lampiran anggaran/dokumen pendukung sudah memadai?
-CRITERIA
-            : <<<CRITERIA
-Lakukan 3–4 pengecekan silang pada aspek berikut:
-1. "Kesesuaian Realisasi vs Rencana": Jika ada rencana induk, apakah waktu, jumlah peserta, dan hasil yang dicapai menjawab tujuan rencana awal? Jika laporan langsung, apakah deskripsi dan hasil selaras?
+CRITERIA;
+        } elseif ($isLangsung) {
+            $checkCriteria = <<<CRITERIA
+CATATAN ATURAN LAPORAN LANGSUNG: Form Laporan Langsung tidak memiliki Rencana Awal, maupun kolom Output Nyata, Dampak Awal, Kendala, Solusi, dan Daftar Hadir. Jangan pernah meminta atau menegur kolom-kolom tersebut. Lampiran wajib hanyalah Foto kegiatan; Materi dan Berita acara bersifat opsional.
+Lakukan 3 pengecekan silang pada aspek berikut:
+1. "Kesesuaian Deskripsi, Rangkaian & Hasil": Apakah deskripsi pelaksanaan, urutan rangkaian kegiatan, dan hasil yang dicapai saling selaras serta jelas?
+2. "Kualitas Catatan Evaluasi & Rekomendasi": Apakah catatan evaluasi sudah memberi penilaian pelaksanaan dan saran tindak lanjut yang konkret?
+3. "Kelengkapan Lampiran Bukti": Periksa apakah Foto kegiatan (wajib) sudah tersedia berdasarkan metadata lampiran.
+CRITERIA;
+        } else {
+            $checkCriteria = <<<CRITERIA
+CATATAN ATURAN LAPORAN REALISASI: Lampiran wajib adalah Foto kegiatan, Daftar hadir, Materi, dan Berita acara (tidak ada kolom Notulen di form wajib).
+Lakukan 4 pengecekan silang pada aspek berikut:
+1. "Kesesuaian Realisasi vs Rencana": Apakah waktu realisasi, jumlah peserta, dan hasil yang dicapai menjawab tujuan rencana awal?
 2. "Keselarasan Kendala & Solusi": Apakah solusi yang dilakukan benar-benar menjawab kendala yang dihadapi (atau jika tidak ada kendala, apakah konsisten)?
 3. "Kualitas Output, Dampak & Evaluasi": Apakah output nyata terukur, dampak awal realistis, dan catatan evaluasi/rekomendasi cukup konkret?
-4. "Kelengkapan Lampiran Bukti": Periksa kecukupan foto kegiatan dan dokumen wajib berdasarkan metadata lampiran.
+4. "Kelengkapan Lampiran Bukti": Periksa kecukupan Foto kegiatan, Daftar hadir, Materi, dan Berita acara berdasarkan metadata lampiran.
 CRITERIA;
+        }
 
         return <<<PROMPT
-Anda bertindak sebagai asisten verifikator untuk Admin Yayasan WeBe (organisasi konservasi lingkungan, edukasi, dan pemberdayaan masyarakat di Indonesia).
 Analisis {$docLabel} berikut secara objektif untuk membantu Admin mengambil keputusan verifikasi.
 
 Data Pengajuan:
@@ -413,13 +507,18 @@ ATURAN WAJIB OUTPUT:
   "saran_poin_revisi": ["0 sampai 3 poin perbaikan spesifik jika ada aspek yang perlu_perhatian atau kurang_jelas; kosong [] jika semua sudah sesuai"]
 }
 2. Nilai "status" hanya boleh: "sesuai", "perlu_perhatian", atau "kurang_jelas".
-3. Gunakan 100% Bahasa Indonesia formal (EYD). Jangan mengarang fakta di luar data di atas.
+3. Gunakan 100% Bahasa Indonesia formal (EYD). Jangan mengarang fakta dan jangan menegur kolom yang tidak ada di form jenis pengajuan ini.
 PROMPT;
     }
 
     private function buildRevisionDraftPrompt(string $type, array $data, string $adminNotes, array $aiFindings): string
     {
-        $docLabel = $type === 'rencana' ? 'Rencana Kegiatan' : 'Laporan Kegiatan';
+        $isLangsung = $type === 'laporan' && !empty($data['is_langsung']);
+        $docLabel = match (true) {
+            $type === 'rencana' => 'Rencana Kegiatan',
+            $isLangsung => 'Laporan Kegiatan Langsung',
+            default => 'Laporan Kegiatan',
+        };
         $dataBlock = $this->buildSubmissionSummaryLines($type, $data);
 
         $notesBlock = trim($adminNotes) !== ''
@@ -434,8 +533,12 @@ PROMPT;
             ? '- ' . implode("\n- ", array_slice($findingsLines, 0, 5))
             : '(Tidak ada daftar temuan terpisah — identifikasi poin perbaikan paling relevan langsung dari data pengajuan)';
 
+        $formScopeRule = $isLangsung
+            ? 'PENTING: Ini adalah Laporan Langsung — DILARANG meminta Daftar Hadir, Output Nyata, Dampak Awal, Kendala, atau Solusi karena kolom tersebut tidak ada di form ini (hanya Foto kegiatan yang wajib; Materi dan Berita acara opsional).'
+            : 'Pastikan hanya menyinggung kolom dan lampiran wajib yang tersedia pada form.';
+
         return <<<PROMPT
-Anda membantu Admin Yayasan WeBe menulis draf catatan revisi yang sopan, konstruktif, dan spesifik untuk {$docLabel} anggota/pelaksana.
+Susun draf catatan revisi ringkas dan siap kirim untuk {$docLabel} berikut.
 
 Data Pengajuan:
 {$dataBlock}
@@ -447,18 +550,18 @@ Temuan Hasil Pemeriksaan:
 {$findingsBlock}
 
 ATURAN WAJIB OUTPUT:
-1. Tulis catatan revisi langsung siap kirim dalam teks biasa (plain text) memakai Bahasa Indonesia formal yang sopan dan membangun.
-2. Jika Admin sudah menulis catatan/poin kasar, prioritaskan dan rapikan poin Admin tersebut agar jelas serta actionable; gabungkan dengan temuan relevan bila perlu.
-3. Jika Admin belum menulis poin khusus, susun 2–4 poin perbaikan yang paling relevan berdasarkan kekosongan/ketidakkonsistenan nyata pada data pengajuan.
-4. Format rapi dengan pembuka singkat, daftar poin bernomor (1., 2., ...), dan penutup singkat agar anggota segera memperbaiki dan mengajukan ulang.
+1. Tulis dalam teks biasa (plain text) Bahasa Indonesia formal yang sopan dan langsung ke inti (maksimal ~120 kata, tanpa salam pembuka/penutup bertele-tele).
+2. Jika Admin sudah menulis catatan/poin kasar, prioritaskan dan rapikan poin Admin tersebut agar jelas dan actionable.
+3. Jika Admin belum menulis poin khusus, susun 2–3 poin bernomor (1., 2., ...) paling relevan berdasarkan kekosongan/ketidakkonsistenan nyata pada data pengajuan.
+4. {$formScopeRule}
 5. DILARANG menggunakan HTML tags (<p>, <br>, <b>, dll) atau simbol markdown (**bold**, ###, ```).
 PROMPT;
     }
 
     private function buildSubmissionSummaryLines(string $type, array $data): string
     {
-        $fields = $type === 'rencana'
-            ? [
+        if ($type === 'rencana') {
+            $fields = [
                 'nama_kegiatan' => 'Nama Kegiatan',
                 'jenis_kegiatan' => 'Jenis Kegiatan',
                 'lokasi' => 'Lokasi',
@@ -468,8 +571,23 @@ PROMPT;
                 'tujuan' => 'Tujuan Kegiatan',
                 'rincian_kebutuhan' => 'Rincian Kebutuhan',
                 'lampiran_info' => 'Metadata Lampiran',
-            ]
-            : [
+            ];
+        } elseif (!empty($data['is_langsung'])) {
+            $fields = [
+                'tipe_laporan' => 'Jenis Laporan',
+                'nama_kegiatan' => 'Nama Kegiatan',
+                'lokasi' => 'Lokasi',
+                'waktu_realisasi' => 'Waktu Realisasi',
+                'peserta_realisasi' => 'Realisasi Peserta (opsional)',
+                'deskripsi' => 'Deskripsi Kegiatan',
+                'rangkaian_kegiatan' => 'Rangkaian Kegiatan',
+                'profil_peserta' => 'Profil Peserta (opsional)',
+                'hasil_dicapai' => 'Hasil yang Dicapai',
+                'evaluasi_rekomendasi' => 'Catatan Evaluasi & Rekomendasi',
+                'lampiran_info' => 'Metadata Lampiran',
+            ];
+        } else {
+            $fields = [
                 'tipe_laporan' => 'Jenis Laporan',
                 'nama_kegiatan' => 'Nama Kegiatan',
                 'lokasi' => 'Lokasi',
@@ -489,6 +607,7 @@ PROMPT;
                 'evaluasi_rekomendasi' => 'Catatan Evaluasi & Rekomendasi',
                 'lampiran_info' => 'Metadata Lampiran',
             ];
+        }
 
         $lines = [];
         foreach ($fields as $key => $label) {

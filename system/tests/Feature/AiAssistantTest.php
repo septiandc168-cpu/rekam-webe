@@ -325,9 +325,104 @@ class AiAssistantTest extends TestCase
 
         Http::assertSent(function ($request) {
             $prompt = $request->data()['contents'][0]['parts'][0]['text'] ?? '';
+            $systemInstruction = $request->data()['systemInstruction']['parts'][0]['text'] ?? '';
 
             return str_contains($prompt, 'tolong perjelas rab konsumsi')
-                && str_contains($prompt, 'Rincian kebutuhan belum mencantumkan satuan perlengkapan.');
+                && str_contains($prompt, 'Rincian kebutuhan belum mencantumkan satuan perlengkapan.')
+                && str_contains($systemInstruction, 'Format baku wajib');
+        });
+    }
+
+    public function test_review_laporan_langsung_omits_rencana_and_regular_only_fields(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaTestKey123');
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => json_encode([
+                                'ringkasan' => ['Penanganan cepat temuan dugong di Kendawangan.'],
+                                'pengecekan_silang' => [[
+                                    'aspek' => 'Kelengkapan Lampiran Bukti',
+                                    'status' => 'sesuai',
+                                    'catatan' => 'Foto kegiatan wajib sudah tersedia.',
+                                ]],
+                                'kesimpulan' => 'Laporan langsung sudah lengkap.',
+                                'saran_poin_revisi' => [],
+                            ]),
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        /** @var AiAssistantService $service */
+        $service = app(AiAssistantService::class);
+        $analysis = $service->reviewSubmission('laporan', [
+            'is_langsung' => true,
+            'tipe_laporan' => 'Laporan Kegiatan Langsung (Tanpa Rencana Awal)',
+            'nama_kegiatan' => 'Respon Cepat Penemuan Dugong',
+            'lokasi' => 'Perairan Kendawangan',
+            'waktu_realisasi' => '15 Des 2026',
+            'deskripsi' => 'Penanganan temuan dugong mati bersama warga dan pihak terkait.',
+            'rangkaian_kegiatan' => 'Pendataan, dokumentasi, dan penguburan bangkai.',
+            'hasil_dicapai' => 'Bangkai dugong berhasil didokumentasikan dan ditangani.',
+            'evaluasi_rekomendasi' => 'Perlu koordinasi cepat tim respon pesisir.',
+            'lampiran_info' => 'Foto kegiatan (wajib): 3 file; Lampiran opsional -> Materi: 0 file, Berita acara: 0 file.',
+            'kendala' => 'Harus diabaikan oleh builder karena laporan langsung',
+        ]);
+
+        $this->assertSame('sesuai', $analysis['pengecekan_silang'][0]['status']);
+
+        Http::assertSent(function ($request) {
+            $prompt = $request->data()['contents'][0]['parts'][0]['text'] ?? '';
+
+            return str_contains($prompt, 'CATATAN ATURAN LAPORAN LANGSUNG')
+                && !str_contains($prompt, '- Kendala yang Dihadapi:')
+                && !str_contains($prompt, '- Tujuan Rencana Awal:');
+        });
+    }
+
+    public function test_narrative_request_sends_system_instruction_and_enriched_context(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaTestKey123');
+        $user = $this->makeUser(109);
+        RateLimiter::clear('ai-assist:' . $user->id);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => '<p>Kegiatan berjalan lancar bersama Kelompok Nelayan Cempedak.</p>',
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($user)->postJson(route('ai.assist-narrative'), [
+            'field' => 'hasil_dicapai',
+            'mode' => 'generate',
+            'context' => [
+                'form_type' => 'laporan',
+                'nama_kegiatan' => 'Patroli Pesisir',
+                'kelompok' => 'Kelompok Nelayan Cempedak',
+                'output_terisi' => '2 laporan lapangan dan dokumentasi.',
+            ],
+        ]);
+
+        $response->assertOk();
+
+        Http::assertSent(function ($request) {
+            $prompt = $request->data()['contents'][0]['parts'][0]['text'] ?? '';
+            $systemInstruction = $request->data()['systemInstruction']['parts'][0]['text'] ?? '';
+
+            return str_contains($prompt, '- Kelompok / Komunitas Pelaksana: Kelompok Nelayan Cempedak')
+                && str_contains($prompt, '- Isi Output Nyata: 2 laporan lapangan dan dokumentasi.')
+                && str_contains($systemInstruction, 'Contoh ideal');
         });
     }
 }

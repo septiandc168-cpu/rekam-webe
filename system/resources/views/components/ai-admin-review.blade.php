@@ -108,6 +108,7 @@
             const analyzeBtn = document.getElementById('btn-ai-analyze-submission');
             const resultContainer = document.getElementById('ai-review-result');
             let latestRevisionFindings = [];
+            let hasAnalyzedOnce = false;
 
             function escapeHtml(text) {
                 const div = document.createElement('div');
@@ -259,7 +260,8 @@
                             },
                             body: JSON.stringify({
                                 type: submissionType,
-                                id: submissionId
+                                id: submissionId,
+                                force: hasAnalyzedOnce
                             })
                         });
 
@@ -268,9 +270,10 @@
                             throw new Error(data.message || 'Gagal menganalisis pengajuan dengan AI.');
                         }
 
+                        hasAnalyzedOnce = true;
                         renderReviewResult(data.analysis || {});
                         analyzeBtn.innerHTML = '<i class="fas fa-sync-alt mr-1"></i> Analisis Ulang';
-                        showToast('success', 'Analisis AI selesai dibuat.');
+                        showToast('success', data.cached ? 'Analisis AI dimuat dari cache.' : 'Analisis AI selesai dibuat.');
                     } catch (err) {
                         analyzeBtn.innerHTML = originalHtml;
                         showAlert('warning', 'Asisten Verifikasi AI', err.message || 'Terjadi kesalahan saat menghubungi layanan AI.');
