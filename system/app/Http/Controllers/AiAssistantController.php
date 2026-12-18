@@ -128,7 +128,7 @@ class AiAssistantController extends Controller
 
         $rateKey = 'ai-assist:' . $request->user()->id;
         $force = (bool) ($validated['force'] ?? false);
-        $cacheKey = 'ai-review:' . $validated['type'] . ':' . $validated['id'] . ':' . ($data['cache_version'] ?? '0');
+        $cacheKey = 'ai-review:v2:' . $validated['type'] . ':' . $validated['id'] . ':' . ($data['cache_version'] ?? '0');
 
         if (!$force) {
             $cachedAnalysis = Cache::get($cacheKey);

@@ -425,4 +425,62 @@ class AiAssistantTest extends TestCase
                 && str_contains($systemInstruction, 'Contoh ideal');
         });
     }
+
+    public function test_review_flags_placeholder_text_such_as_tes_in_profil_peserta(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaTestKey123');
+
+        // Simulasikan model AI yang keliru memberi status "sesuai" semua
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => json_encode([
+                                'ringkasan' => ['Kemah konservasi berjalan sesuai rencana.'],
+                                'pengecekan_silang' => [[
+                                    'aspek' => 'Kesesuaian Realisasi vs Rencana',
+                                    'status' => 'sesuai',
+                                    'catatan' => 'Sesuai rencana awal.',
+                                ]],
+                                'kesimpulan' => 'Layak disetujui.',
+                                'saran_poin_revisi' => [],
+                            ]),
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        /** @var AiAssistantService $service */
+        $service = app(AiAssistantService::class);
+        $analysis = $service->reviewSubmission('laporan', [
+            'is_langsung' => false,
+            'tipe_laporan' => 'Laporan Realisasi dari Rencana Disetujui',
+            'nama_kegiatan' => 'Kemah Konservasi Bahari',
+            'rangkaian_kegiatan' => '<p>Pembukaan, diskusi konservasi, dan aksi bersih pantai bersama 30 peserta.</p>',
+            'profil_peserta' => '<p>tes</p>',
+            'hasil_dicapai' => '<p>Peserta memahami pentingnya konservasi pesisir.</p>',
+            'output_nyata' => '<p>Daftar hadir, berita acara, dan data lapangan.</p>',
+            'dampak_awal' => '<p>Meningkatnya partisipasi pemuda lokal menjaga pantai.</p>',
+            'kendala' => '<p>Cuaca berangin saat sesi lapangan.</p>',
+            'solusi' => '<p>Kegiatan dipindahkan ke pendopo terdekat.</p>',
+            'evaluasi_rekomendasi' => '<p>Perlu koordinasi logistik lebih awal untuk kegiatan berikutnya.</p>',
+            'lampiran_info' => 'Foto kegiatan (wajib): 6 file; Daftar hadir (wajib): 1 file; Materi (wajib): 1 file; Berita acara (wajib): 1 file.',
+        ]);
+
+        $statuses = array_column($analysis['pengecekan_silang'], 'status');
+        $this->assertContains('kurang_jelas', $statuses);
+        $this->assertNotEmpty($analysis['saran_poin_revisi']);
+        $this->assertStringContainsString('Profil Peserta', implode(' ', $analysis['saran_poin_revisi']));
+        $this->assertStringContainsString('revisi', mb_strtolower($analysis['kesimpulan']));
+
+        Http::assertSent(function ($request) {
+            $prompt = $request->data()['contents'][0]['parts'][0]['text'] ?? '';
+
+            return str_contains($prompt, 'Peringatan Pra-Pemeriksaan Sistem')
+                && str_contains($prompt, 'Profil Peserta')
+                && str_contains($prompt, '"tes"');
+        });
+    }
 }
