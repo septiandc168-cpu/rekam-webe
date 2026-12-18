@@ -531,4 +531,54 @@ class AiAssistantTest extends TestCase
         $this->assertStringContainsString('Rangkaian Kegiatan', implode(' ', $analysis['saran_poin_revisi']));
         $this->assertStringContainsString('revisi', mb_strtolower($analysis['kesimpulan']));
     }
+
+    public function test_review_flags_generic_or_too_brief_real_world_narratives(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaTestKey123');
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => json_encode([
+                                'ringkasan' => ['Sosialisasi konservasi di sekolah.'],
+                                'pengecekan_silang' => [[
+                                    'aspek' => 'Kedalaman Output, Dampak & Evaluasi',
+                                    'status' => 'sesuai',
+                                    'catatan' => 'Cukup baik.',
+                                ]],
+                                'kesimpulan' => 'Sudah baik.',
+                                'saran_poin_revisi' => [],
+                            ]),
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        /** @var AiAssistantService $service */
+        $service = app(AiAssistantService::class);
+        $analysis = $service->reviewSubmission('laporan', [
+            'is_langsung' => false,
+            'tipe_laporan' => 'Laporan Realisasi dari Rencana Disetujui',
+            'nama_kegiatan' => 'Edukasi Konservasi Mangrove',
+            'rangkaian_kegiatan' => '<ol><li>Pembukaan dan pengantar materi.</li><li>Praktik lapangan dan penutupan.</li></ol>',
+            'profil_peserta' => '<p>25 siswa SMA dan 5 guru pendamping di Kecamatan Kendawangan.</p>',
+            'hasil_dicapai' => '<p>Kegiatan berjalan lancar.</p>',
+            'output_nyata' => '<p>Tersedia 1 laporan kegiatan, daftar hadir, dan dokumentasi lapangan.</p>',
+            'dampak_awal' => '<p>Siswa mulai berinisiatif memilah sampah di lingkungan kelas masing-masing.</p>',
+            'kendala' => '<p>Tidak ada kendala yang berarti</p>',
+            'solusi' => '<p>Tim melakukan briefing singkat sebelum kegiatan dimulai bersama guru.</p>',
+            'evaluasi_rekomendasi' => '<p>Sudah bagus.</p>',
+        ]);
+
+        $saranText = implode(' ', $analysis['saran_poin_revisi']);
+        $this->assertStringContainsString('Hasil yang Dicapai', $saranText);
+        $this->assertStringContainsString('Catatan Evaluasi & Rekomendasi', $saranText);
+        $this->assertStringNotContainsString('Kendala yang Dihadapi', $saranText);
+
+        $statuses = array_column($analysis['pengecekan_silang'], 'status');
+        $this->assertContains('perlu_perhatian', $statuses);
+    }
 }
