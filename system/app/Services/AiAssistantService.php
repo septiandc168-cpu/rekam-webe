@@ -122,8 +122,8 @@ class AiAssistantService
      */
     public function reviewSubmission(string $type, array $data): array
     {
-        $placeholderFindings = $this->detectPlaceholderFindings($type, $data);
-        $prompt = $this->buildReviewPrompt($type, $data, $placeholderFindings);
+        $qualityFindings = $this->detectNarrativeQualityFindings($type, $data);
+        $prompt = $this->buildReviewPrompt($type, $data, $qualityFindings);
         $rawText = $this->callGemini(
             $prompt,
             0.2,
@@ -134,7 +134,7 @@ class AiAssistantService
 
         $analysis = $this->parseReviewJson($rawText);
 
-        return $this->applyDeterministicReviewGuard($analysis, $placeholderFindings);
+        return $this->applyDeterministicReviewGuard($analysis, $qualityFindings);
     }
 
     /**
@@ -146,7 +146,7 @@ class AiAssistantService
     {
         $mergedFindings = array_values(array_unique(array_merge(
             $aiFindings,
-            array_map(fn (array $f): string => $f['message'], $this->detectPlaceholderFindings($type, $data))
+            array_map(fn (array $f): string => $f['message'], $this->detectNarrativeQualityFindings($type, $data))
         )));
 
         $prompt = $this->buildRevisionDraftPrompt($type, $data, $adminNotes, $mergedFindings);
@@ -436,9 +436,12 @@ SYSTEM;
     {
         return <<<SYSTEM
 Anda adalah asisten verifikator substansi untuk Admin Yayasan WeBe.
-Fokus analisis HANYA pada kualitas isi, kejelasan narasi, kewajaran angka/rencana, dan keselarasan antar bagian.
+Fokus analisis HANYA pada kualitas isi, keutuhan alur narasi, kewajaran angka/rencana, dan keselarasan antar bagian.
 JANGAN memeriksa atau menegur kelengkapan kolom kosong maupun kelengkapan unggahan dokumen/foto wajib (karena hal tersebut sudah divalidasi sistem sebelum pengajuan dikirim).
-Periksa kualitas setiap isian narasi: jika ada kolom yang hanya berisi teks uji coba, placeholder, atau tidak bermakna (misalnya "tes", "test", "coba", "asdf", "xxx", "-", atau hanya 1 kata singkat selain "Tidak ada" pada Kendala), WAJIB tandai aspek terkait sebagai "kurang_jelas" atau "perlu_perhatian", sebutkan nama kolomnya, dan masukkan ke "saran_poin_revisi".
+Periksa dua hal penting pada setiap isian narasi:
+1) Deteksi teks uji coba/placeholder/asal (mis. "tes", "test", "coba", "asdf", "xxx", "-", atau terlalu singkat).
+2) Deteksi narasi yang tidak utuh dibanding skala/durasi/hasil kegiatan (misalnya Rangkaian Kegiatan hanya memuat 1 poin pembukaan/persiapan seperti registrasi tanpa sesi inti maupun penutup, atau tidak menggambarkan kegiatan yang menghasilkan output/hasil yang dilaporkan).
+Jika ditemukan salah satu di atas, WAJIB tandai aspek terkait sebagai "kurang_jelas" atau "perlu_perhatian", sebutkan nama kolomnya, dan masukkan ke "saran_poin_revisi".
 Selalu kembalikan HANYA objek JSON valid berbahasa Indonesia formal (EYD).
 SYSTEM;
     }
@@ -484,7 +487,7 @@ CRITERIA;
             $checkCriteria = <<<CRITERIA
 CATATAN ATURAN LAPORAN LANGSUNG: Kelengkapan kolom dan foto/dokumen wajib sudah diperiksa sistem sebelum pengajuan — JANGAN menganalisis atau meminta lampiran/dokumen, dan JANGAN menuntut kolom Rencana Awal, Output Nyata, Dampak Awal, Kendala, atau Solusi karena tidak tersedia di form Laporan Langsung.
 Lakukan 2 pengecekan substansi pada aspek berikut:
-1. "Kesesuaian Deskripsi, Rangkaian & Hasil": Apakah deskripsi pelaksanaan, urutan rangkaian kegiatan, profil peserta (jika diisi), dan hasil yang dicapai berisi narasi nyata (bukan teks uji coba seperti "tes") serta saling selaras?
+1. "Kesesuaian Deskripsi, Rangkaian & Hasil": Apakah deskripsi pelaksanaan, urutan rangkaian kegiatan (harus utuh dari awal, inti, hingga penutup — bukan hanya 1 poin awal), profil peserta (jika diisi), dan hasil yang dicapai berisi narasi nyata serta saling selaras?
 2. "Kualitas Catatan Evaluasi & Rekomendasi": Apakah catatan evaluasi sudah memberi penilaian pelaksanaan dan saran tindak lanjut yang konkret?
 CRITERIA;
         } else {
@@ -492,7 +495,7 @@ CRITERIA;
 CATATAN ATURAN LAPORAN REALISASI: Kelengkapan kolom wajib dan foto/dokumen wajib sudah diperiksa sistem sebelum pengajuan — JANGAN menganalisis atau meminta unggahan dokumen/foto/daftar hadir. Fokus hanya pada kualitas dan keselarasan substansi:
 Lakukan 4 pengecekan substansi pada aspek berikut:
 1. "Kesesuaian Realisasi vs Rencana": Apakah waktu realisasi, jumlah peserta, dan hasil yang dicapai menjawab tujuan rencana awal?
-2. "Kualitas Rangkaian Kegiatan & Profil Peserta": Apakah Rangkaian Kegiatan dan Profil Peserta berisi uraian nyata yang informatif (bukan teks uji coba/asal seperti "tes" atau terlalu singkat)?
+2. "Kualitas Rangkaian Kegiatan & Profil Peserta": Apakah Rangkaian Kegiatan sudah menguraikan alur acara secara utuh dari awal/persiapan, kegiatan inti sesuai durasi dan hasil yang dicapai, hingga penutupan (BUKAN hanya 1 poin persiapan/pembukaan saja), serta apakah Profil Peserta menguraikan peserta secara nyata (bukan teks uji coba seperti "tes")?
 3. "Keselarasan Kendala & Solusi": Apakah solusi yang dilakukan benar-benar menjawab kendala yang dihadapi (atau jika tidak ada kendala, apakah konsisten)?
 4. "Kualitas Output, Dampak & Evaluasi": Apakah output nyata bermakna dan terukur, dampak awal realistis, serta catatan evaluasi/rekomendasi cukup konkret?
 CRITERIA;
@@ -705,11 +708,11 @@ PROMPT;
     }
 
     /**
-     * Deteksi deterministik isian placeholder/uji coba atau terlalu singkat pada kolom narasi.
+     * Deteksi deterministik isian uji coba/placeholder maupun narasi yang terpotong/tidak utuh (misal alur acara hanya 1 poin).
      *
      * @return array<int, array{field: string, label: string, value: string, message: string}>
      */
-    private function detectPlaceholderFindings(string $type, array $data): array
+    private function detectNarrativeQualityFindings(string $type, array $data): array
     {
         if ($type === 'rencana') {
             $targets = [
@@ -746,7 +749,8 @@ PROMPT;
                 continue;
             }
 
-            $plain = $this->toPlainSnippet((string) ($data[$key] ?? ''), 200);
+            $rawHtml = (string) ($data[$key] ?? '');
+            $plain = $this->toPlainSnippet($rawHtml, 300);
             if ($plain === '') {
                 continue;
             }
@@ -770,6 +774,24 @@ PROMPT;
                     'value' => $plain,
                     'message' => "Kolom {$meta['label']} terindikasi berisi teks uji coba/terlalu singkat (\"{$plain}\") sehingga perlu diperbaiki dengan uraian sebenarnya.",
                 ];
+                continue;
+            }
+
+            // Cek khusus Rangkaian Kegiatan: alur acara wajib memuat urutan utuh (bukan hanya 1 poin awal)
+            if ($key === 'rangkaian_kegiatan') {
+                $liCount = preg_match_all('/<li\b/i', $rawHtml);
+                $numberedStepsCount = preg_match_all('/(?:^|\s|<p>|<br\s*\/?>)\s*(?:\d+[\.\)]|[-•])\s+/iu', strip_tags($rawHtml, '<p><br>'));
+                $hasOnlySingleListItem = $liCount === 1 || ($liCount === 0 && $numberedStepsCount === 1);
+                $hasSequenceProgression = (bool) preg_match('/\b(dilanjutkan|kemudian|selanjutnya|sesi\s+(?:inti|kedua|penutup)|penutupan|diakhiri|ditutup)\b/iu', $normalized);
+
+                if ($hasOnlySingleListItem && !$hasSequenceProgression) {
+                    $findings[] = [
+                        'field' => $key,
+                        'label' => $meta['label'],
+                        'value' => $plain,
+                        'message' => "Kolom {$meta['label']} belum lengkap (baru memuat 1 poin tahapan dan belum menguraikan sesi inti kegiatan hingga penutupan).",
+                    ];
+                }
             }
         }
 
@@ -777,34 +799,44 @@ PROMPT;
     }
 
     /**
-     * Pengaman ganda agar temuan placeholder/kosong dari sistem selalu terlihat di output analisis AI.
+     * Pengaman ganda agar temuan placeholder maupun narasi tidak utuh selalu terlihat konsisten di output analisis AI.
      */
-    private function applyDeterministicReviewGuard(array $analysis, array $placeholderFindings): array
+    private function applyDeterministicReviewGuard(array $analysis, array $findings): array
     {
-        if (empty($placeholderFindings)) {
+        if (empty($findings)) {
             return $analysis;
         }
 
         $checks = $analysis['pengecekan_silang'] ?? [];
         $saran = $analysis['saran_poin_revisi'] ?? [];
 
-        $missingFlaggedLabels = [];
-        foreach ($placeholderFindings as $finding) {
+        $missingFlaggedMessages = [];
+        foreach ($findings as $finding) {
             $labelLower = mb_strtolower($finding['label']);
-            $alreadyFlaggedInChecks = false;
-            foreach ($checks as $check) {
-                $status = $check['status'] ?? 'perlu_perhatian';
+            $flaggedInChecks = false;
+            $matchedCheckIndex = null;
+
+            foreach ($checks as $idx => $check) {
                 $text = mb_strtolower(($check['aspek'] ?? '') . ' ' . ($check['catatan'] ?? ''));
-                if (in_array($status, ['perlu_perhatian', 'kurang_jelas'], true) && str_contains($text, $labelLower)) {
-                    $alreadyFlaggedInChecks = true;
+                if (!str_contains($text, $labelLower)) {
+                    continue;
+                }
+
+                $matchedCheckIndex = $idx;
+                if (in_array($check['status'] ?? '', ['perlu_perhatian', 'kurang_jelas'], true)) {
+                    $flaggedInChecks = true;
                     break;
                 }
             }
 
-            if (!$alreadyFlaggedInChecks) {
-                $missingFlaggedLabels[] = $finding['value'] !== ''
-                    ? "{$finding['label']} (\"{$finding['value']}\")"
-                    : "{$finding['label']} (kosong)";
+            if (!$flaggedInChecks) {
+                if ($matchedCheckIndex !== null) {
+                    // Selaraskan status & catatan check yang sudah ada agar tidak bertentangan
+                    $checks[$matchedCheckIndex]['status'] = 'kurang_jelas';
+                    $checks[$matchedCheckIndex]['catatan'] = $finding['message'];
+                } else {
+                    $missingFlaggedMessages[] = $finding['label'];
+                }
             }
 
             $alreadyInSaran = false;
@@ -819,15 +851,16 @@ PROMPT;
             }
         }
 
-        if (!empty($missingFlaggedLabels)) {
+        if (!empty($missingFlaggedMessages)) {
             $checks[] = [
-                'aspek' => 'Kelayakan Isian Kolom Narasi',
+                'aspek' => 'Kelayakan Substansi Narasi',
                 'status' => 'kurang_jelas',
-                'catatan' => 'Terdeteksi kolom yang hanya berisi teks uji coba atau terlalu singkat: ' . implode(', ', $missingFlaggedLabels) . '.',
+                'catatan' => 'Perlu perbaikan atau pelengkapan substansi pada kolom: ' . implode(', ', $missingFlaggedMessages) . '.',
             ];
-            $analysis['kesimpulan'] = 'Pengajuan memerlukan revisi karena masih terdapat kolom narasi yang berisi teks uji coba atau belum memadai (' . implode(', ', $missingFlaggedLabels) . ').';
         }
 
+        $allLabels = implode(', ', array_unique(array_map(fn (array $f): string => $f['label'], $findings)));
+        $analysis['kesimpulan'] = "Pengajuan memerlukan revisi karena masih terdapat kekurangan substansi atau isian yang belum memadai pada kolom: {$allLabels}.";
         $analysis['pengecekan_silang'] = array_slice($checks, 0, 6);
         $analysis['saran_poin_revisi'] = array_slice($saran, 0, 5);
 

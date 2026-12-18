@@ -482,4 +482,53 @@ class AiAssistantTest extends TestCase
                 && str_contains($prompt, '"tes"');
         });
     }
+
+    public function test_review_flags_single_step_incomplete_rangkaian_kegiatan(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaTestKey123');
+
+        // Simulasikan model AI yang keliru menilai rangkaian 1 poin sebagai "sesuai"
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [[
+                            'text' => json_encode([
+                                'ringkasan' => ['Kemah konservasi berjalan 2 hari.'],
+                                'pengecekan_silang' => [[
+                                    'aspek' => 'Kualitas Rangkaian Kegiatan & Profil Peserta',
+                                    'status' => 'sesuai',
+                                    'catatan' => 'Rangkaian kegiatan informatif.',
+                                ]],
+                                'kesimpulan' => 'Layak disetujui.',
+                                'saran_poin_revisi' => [],
+                            ]),
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        /** @var AiAssistantService $service */
+        $service = app(AiAssistantService::class);
+        $analysis = $service->reviewSubmission('laporan', [
+            'is_langsung' => false,
+            'tipe_laporan' => 'Laporan Realisasi dari Rencana Disetujui',
+            'nama_kegiatan' => 'Kemah Konservasi Bahari',
+            'rangkaian_kegiatan' => '<ol><li>Registrasi peserta dan pendirian tenda perkemahan di lokasi kegiatan Pulau Cempedak, Kendawangan.</li></ol>',
+            'profil_peserta' => '<p>30 pemuda pesisir dan relawan konservasi dari Kecamatan Kendawangan.</p>',
+            'hasil_dicapai' => '<p>Peserta mengikuti pelatihan konservasi penyu dan aksi bersih pantai.</p>',
+            'output_nyata' => '<p>Daftar hadir, berita acara, dan data lapangan.</p>',
+            'dampak_awal' => '<p>Meningkatnya kesadaran masyarakat menjaga pesisir.</p>',
+            'kendala' => '<p>Cuaca berangin saat sesi malam.</p>',
+            'solusi' => '<p>Jadwal diskusi disesuaikan ke pendopo.</p>',
+            'evaluasi_rekomendasi' => '<p>Koordinasi logistik perlu disiapkan lebih awal.</p>',
+        ]);
+
+        $this->assertCount(1, $analysis['pengecekan_silang']);
+        $this->assertSame('kurang_jelas', $analysis['pengecekan_silang'][0]['status']);
+        $this->assertStringContainsString('belum lengkap', $analysis['pengecekan_silang'][0]['catatan']);
+        $this->assertStringContainsString('Rangkaian Kegiatan', implode(' ', $analysis['saran_poin_revisi']));
+        $this->assertStringContainsString('revisi', mb_strtolower($analysis['kesimpulan']));
+    }
 }
