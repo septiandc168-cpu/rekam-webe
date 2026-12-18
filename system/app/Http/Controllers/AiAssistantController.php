@@ -128,7 +128,7 @@ class AiAssistantController extends Controller
 
         $rateKey = 'ai-assist:' . $request->user()->id;
         $force = (bool) ($validated['force'] ?? false);
-        $cacheKey = 'ai-review:v2:' . $validated['type'] . ':' . $validated['id'] . ':' . ($data['cache_version'] ?? '0');
+        $cacheKey = 'ai-review:v3:' . $validated['type'] . ':' . $validated['id'] . ':' . ($data['cache_version'] ?? '0');
 
         if (!$force) {
             $cachedAnalysis = Cache::get($cacheKey);
@@ -249,9 +249,6 @@ class AiAssistantController extends Controller
             }
 
             $waktu = $this->formatDateRange($rencana->tanggal_mulai, $rencana->tanggal_selesai);
-            $hasAnggaran = !empty($rencana->anggaran_kegiatan) && (is_string($rencana->anggaran_kegiatan) || !empty($rencana->anggaran_kegiatan['path'] ?? null));
-            $fotoCount = $this->countAttachments($rencana->foto);
-            $dokumenCount = $this->countAttachments($rencana->dokumen);
 
             return [
                 'cache_version' => (string) optional($rencana->updated_at)->timestamp,
@@ -263,12 +260,6 @@ class AiAssistantController extends Controller
                 'deskripsi' => (string) $rencana->deskripsi,
                 'tujuan' => (string) $rencana->tujuan,
                 'rincian_kebutuhan' => (string) $rencana->rincian_kebutuhan,
-                'lampiran_info' => sprintf(
-                    'File anggaran (wajib): %s; Foto rencana: %d file; Dokumen pendukung: %d file.',
-                    $hasAnggaran ? 'tersedia' : 'belum ada',
-                    $fotoCount,
-                    $dokumenCount
-                ),
             ];
         }
 
@@ -295,12 +286,6 @@ class AiAssistantController extends Controller
                 'profil_peserta' => (string) $laporan->profil_peserta,
                 'hasil_dicapai' => (string) $laporan->hasil_dicapai,
                 'evaluasi_rekomendasi' => (string) $laporan->evaluasi_rekomendasi,
-                'lampiran_info' => sprintf(
-                    'Foto kegiatan (wajib): %d file; Lampiran opsional -> Materi: %d file, Berita acara: %d file.',
-                    $this->countAttachments($laporan->foto_kegiatan),
-                    $this->countAttachments($laporan->materi),
-                    $this->countAttachments($laporan->berita_acara)
-                ),
             ];
         }
 
@@ -324,13 +309,6 @@ class AiAssistantController extends Controller
             'kendala' => (string) $laporan->kendala,
             'solusi' => (string) $laporan->solusi,
             'evaluasi_rekomendasi' => (string) $laporan->evaluasi_rekomendasi,
-            'lampiran_info' => sprintf(
-                'Foto kegiatan (wajib): %d file; Daftar hadir (wajib): %d file; Materi (wajib): %d file; Berita acara (wajib): %d file.',
-                $this->countAttachments($laporan->foto_kegiatan),
-                $this->countAttachments($laporan->daftar_hadir),
-                $this->countAttachments($laporan->materi),
-                $this->countAttachments($laporan->berita_acara)
-            ),
         ];
     }
 
@@ -345,29 +323,5 @@ class AiAssistantController extends Controller
         }
 
         return $startStr;
-    }
-
-    private function countAttachments($files): int
-    {
-        if (empty($files)) {
-            return 0;
-        }
-        if (is_string($files)) {
-            $files = json_decode($files, true) ?? [];
-        }
-        if (!is_array($files)) {
-            return 0;
-        }
-
-        return count(array_filter($files, function ($item): bool {
-            if (is_string($item)) {
-                return trim($item) !== '';
-            }
-            if (is_array($item)) {
-                return !empty($item['path']) || !empty($item['original_name']);
-            }
-
-            return !empty($item);
-        }));
     }
 }

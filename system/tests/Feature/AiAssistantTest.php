@@ -271,7 +271,6 @@ class AiAssistantTest extends TestCase
             'hasil_dicapai' => 'Ditemukan 2 sarang penyu dalam kondisi aman.',
             'kendala' => 'Ombak pasang tinggi saat malam patroli.',
             'solusi' => 'Tim berkoordinasi dengan warga sekitar.',
-            'lampiran_info' => 'Foto kegiatan: 4; Daftar hadir: 1; Materi: 0; Berita acara: 1; Notulen: 0.',
         ]);
 
         $this->assertCount(2, $analysis['ringkasan']);
@@ -281,11 +280,13 @@ class AiAssistantTest extends TestCase
 
         Http::assertSent(function ($request) {
             $prompt = $request->data()['contents'][0]['parts'][0]['text'] ?? '';
+            $systemInstruction = $request->data()['systemInstruction']['parts'][0]['text'] ?? '';
 
             return str_contains($prompt, '- Tujuan Rencana Awal: Melindungi sarang penyu')
                 && str_contains($prompt, '- Kendala yang Dihadapi: Ombak pasang tinggi')
                 && str_contains($prompt, '- Solusi yang Dilakukan: Tim berkoordinasi dengan warga sekitar.')
-                && str_contains($prompt, '- Metadata Lampiran: Foto kegiatan: 4');
+                && !str_contains($prompt, 'Metadata Lampiran')
+                && str_contains($systemInstruction, 'JANGAN memeriksa atau menegur kelengkapan kolom kosong maupun kelengkapan unggahan dokumen/foto wajib');
         });
     }
 
@@ -345,11 +346,11 @@ class AiAssistantTest extends TestCase
                             'text' => json_encode([
                                 'ringkasan' => ['Penanganan cepat temuan dugong di Kendawangan.'],
                                 'pengecekan_silang' => [[
-                                    'aspek' => 'Kelengkapan Lampiran Bukti',
+                                    'aspek' => 'Kesesuaian Deskripsi, Rangkaian & Hasil',
                                     'status' => 'sesuai',
-                                    'catatan' => 'Foto kegiatan wajib sudah tersedia.',
+                                    'catatan' => 'Deskripsi pelaksanaan, alur kegiatan, dan hasil sudah selaras.',
                                 ]],
-                                'kesimpulan' => 'Laporan langsung sudah lengkap.',
+                                'kesimpulan' => 'Laporan langsung sudah baik secara substansi.',
                                 'saran_poin_revisi' => [],
                             ]),
                         ]],
@@ -370,7 +371,6 @@ class AiAssistantTest extends TestCase
             'rangkaian_kegiatan' => 'Pendataan, dokumentasi, dan penguburan bangkai.',
             'hasil_dicapai' => 'Bangkai dugong berhasil didokumentasikan dan ditangani.',
             'evaluasi_rekomendasi' => 'Perlu koordinasi cepat tim respon pesisir.',
-            'lampiran_info' => 'Foto kegiatan (wajib): 3 file; Lampiran opsional -> Materi: 0 file, Berita acara: 0 file.',
             'kendala' => 'Harus diabaikan oleh builder karena laporan langsung',
         ]);
 
@@ -466,7 +466,6 @@ class AiAssistantTest extends TestCase
             'kendala' => '<p>Cuaca berangin saat sesi lapangan.</p>',
             'solusi' => '<p>Kegiatan dipindahkan ke pendopo terdekat.</p>',
             'evaluasi_rekomendasi' => '<p>Perlu koordinasi logistik lebih awal untuk kegiatan berikutnya.</p>',
-            'lampiran_info' => 'Foto kegiatan (wajib): 6 file; Daftar hadir (wajib): 1 file; Materi (wajib): 1 file; Berita acara (wajib): 1 file.',
         ]);
 
         $statuses = array_column($analysis['pengecekan_silang'], 'status');

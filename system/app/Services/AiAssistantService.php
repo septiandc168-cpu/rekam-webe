@@ -435,9 +435,10 @@ SYSTEM;
     private function buildReviewSystemInstruction(): string
     {
         return <<<SYSTEM
-Anda adalah asisten verifikator objektif untuk Admin Yayasan WeBe.
-Periksa seluruh kolom pengajuan berdasarkan aturan form yang dikirim; jangan menuntut kolom atau lampiran yang tidak tersedia pada jenis form tersebut.
-Periksa juga kualitas setiap isian narasi: jika ada kolom yang hanya berisi teks uji coba, placeholder, atau tidak bermakna (misalnya "tes", "test", "coba", "asdf", "xxx", "-", atau hanya 1 kata singkat selain "Tidak ada" pada Kendala), WAJIB tandai aspek terkait sebagai "kurang_jelas" atau "perlu_perhatian", sebutkan nama kolomnya, dan masukkan ke "saran_poin_revisi".
+Anda adalah asisten verifikator substansi untuk Admin Yayasan WeBe.
+Fokus analisis HANYA pada kualitas isi, kejelasan narasi, kewajaran angka/rencana, dan keselarasan antar bagian.
+JANGAN memeriksa atau menegur kelengkapan kolom kosong maupun kelengkapan unggahan dokumen/foto wajib (karena hal tersebut sudah divalidasi sistem sebelum pengajuan dikirim).
+Periksa kualitas setiap isian narasi: jika ada kolom yang hanya berisi teks uji coba, placeholder, atau tidak bermakna (misalnya "tes", "test", "coba", "asdf", "xxx", "-", atau hanya 1 kata singkat selain "Tidak ada" pada Kendala), WAJIB tandai aspek terkait sebagai "kurang_jelas" atau "perlu_perhatian", sebutkan nama kolomnya, dan masukkan ke "saran_poin_revisi".
 Selalu kembalikan HANYA objek JSON valid berbahasa Indonesia formal (EYD).
 SYSTEM;
     }
@@ -473,28 +474,27 @@ SYSTEM;
 
         if ($type === 'rencana') {
             $checkCriteria = <<<CRITERIA
-Lakukan 3 pengecekan silang pada aspek berikut:
+CATATAN ATURAN: Kelengkapan kolom wajib dan dokumen/anggaran wajib sudah diperiksa sistem sebelum pengajuan — JANGAN menganalisis atau meminta upload dokumen. Fokus hanya pada kualitas substansi isi:
+Lakukan 3 pengecekan substansi pada aspek berikut:
 1. "Kesesuaian Deskripsi & Tujuan": Apakah deskripsi umum dan tujuan kegiatan diisi dengan narasi nyata (bukan teks uji coba seperti "tes"), spesifik, serta saling selaras?
-2. "Kelayakan Waktu, Lokasi & Peserta": Apakah jadwal, lokasi, dan estimasi peserta masuk akal serta terdokumentasi dengan baik?
-3. "Kelengkapan Kebutuhan & Dokumen": Apakah rincian kebutuhan jelas dan lampiran anggaran/dokumen pendukung sudah memadai?
+2. "Kewajaran Jadwal, Lokasi & Estimasi Peserta": Apakah jadwal, lokasi, dan estimasi peserta masuk akal terhadap skala kegiatan yang dijelaskan?
+3. "Kejelasan Rincian Kebutuhan": Apakah uraian rincian kebutuhan selaras dengan aktivitas kegiatan (catatan: "Tertera pada file" atau "In-kind" adalah isian yang sah)?
 CRITERIA;
         } elseif ($isLangsung) {
             $checkCriteria = <<<CRITERIA
-CATATAN ATURAN LAPORAN LANGSUNG: Form Laporan Langsung tidak memiliki Rencana Awal, maupun kolom Output Nyata, Dampak Awal, Kendala, Solusi, dan Daftar Hadir. Jangan pernah meminta atau menegur kolom-kolom tersebut. Lampiran wajib hanyalah Foto kegiatan; Materi dan Berita acara bersifat opsional.
-Lakukan 3 pengecekan silang pada aspek berikut:
+CATATAN ATURAN LAPORAN LANGSUNG: Kelengkapan kolom dan foto/dokumen wajib sudah diperiksa sistem sebelum pengajuan — JANGAN menganalisis atau meminta lampiran/dokumen, dan JANGAN menuntut kolom Rencana Awal, Output Nyata, Dampak Awal, Kendala, atau Solusi karena tidak tersedia di form Laporan Langsung.
+Lakukan 2 pengecekan substansi pada aspek berikut:
 1. "Kesesuaian Deskripsi, Rangkaian & Hasil": Apakah deskripsi pelaksanaan, urutan rangkaian kegiatan, profil peserta (jika diisi), dan hasil yang dicapai berisi narasi nyata (bukan teks uji coba seperti "tes") serta saling selaras?
 2. "Kualitas Catatan Evaluasi & Rekomendasi": Apakah catatan evaluasi sudah memberi penilaian pelaksanaan dan saran tindak lanjut yang konkret?
-3. "Kelengkapan Lampiran Bukti": Periksa apakah Foto kegiatan (wajib) sudah tersedia berdasarkan metadata lampiran.
 CRITERIA;
         } else {
             $checkCriteria = <<<CRITERIA
-CATATAN ATURAN LAPORAN REALISASI: Lampiran wajib adalah Foto kegiatan, Daftar hadir, Materi, dan Berita acara (tidak ada kolom Notulen di form wajib).
-Lakukan 5 pengecekan silang pada aspek berikut:
+CATATAN ATURAN LAPORAN REALISASI: Kelengkapan kolom wajib dan foto/dokumen wajib sudah diperiksa sistem sebelum pengajuan — JANGAN menganalisis atau meminta unggahan dokumen/foto/daftar hadir. Fokus hanya pada kualitas dan keselarasan substansi:
+Lakukan 4 pengecekan substansi pada aspek berikut:
 1. "Kesesuaian Realisasi vs Rencana": Apakah waktu realisasi, jumlah peserta, dan hasil yang dicapai menjawab tujuan rencana awal?
 2. "Kualitas Rangkaian Kegiatan & Profil Peserta": Apakah Rangkaian Kegiatan dan Profil Peserta berisi uraian nyata yang informatif (bukan teks uji coba/asal seperti "tes" atau terlalu singkat)?
 3. "Keselarasan Kendala & Solusi": Apakah solusi yang dilakukan benar-benar menjawab kendala yang dihadapi (atau jika tidak ada kendala, apakah konsisten)?
-4. "Kualitas Output, Dampak & Evaluasi": Apakah output nyata terukur, dampak awal realistis, dan catatan evaluasi/rekomendasi cukup konkret?
-5. "Kelengkapan Lampiran Bukti": Periksa kecukupan Foto kegiatan, Daftar hadir, Materi, dan Berita acara berdasarkan metadata lampiran.
+4. "Kualitas Output, Dampak & Evaluasi": Apakah output nyata bermakna dan terukur, dampak awal realistis, serta catatan evaluasi/rekomendasi cukup konkret?
 CRITERIA;
         }
 
@@ -550,8 +550,8 @@ PROMPT;
             : '(Tidak ada daftar temuan terpisah — identifikasi poin perbaikan paling relevan langsung dari data pengajuan)';
 
         $formScopeRule = $isLangsung
-            ? 'PENTING: Ini adalah Laporan Langsung — DILARANG meminta Daftar Hadir, Output Nyata, Dampak Awal, Kendala, atau Solusi karena kolom tersebut tidak ada di form ini (hanya Foto kegiatan yang wajib; Materi dan Berita acara opsional).'
-            : 'Pastikan hanya menyinggung kolom dan lampiran wajib yang tersedia pada form.';
+            ? 'PENTING: Ini adalah Laporan Langsung — DILARANG meminta Daftar Hadir, Output Nyata, Dampak Awal, Kendala, Solusi, maupun unggahan dokumen/foto (kelengkapan wajib sudah diperiksa sistem).'
+            : 'Fokus HANYA pada perbaikan kualitas substansi/narasi (JANGAN meminta kelengkapan kolom kosong atau unggahan dokumen/foto wajib karena sudah diperiksa sistem).';
 
         return <<<PROMPT
 Susun draf catatan revisi ringkas dan siap kirim untuk {$docLabel} berikut.
@@ -586,7 +586,6 @@ PROMPT;
                 'deskripsi' => 'Deskripsi Kegiatan',
                 'tujuan' => 'Tujuan Kegiatan',
                 'rincian_kebutuhan' => 'Rincian Kebutuhan',
-                'lampiran_info' => 'Metadata Lampiran',
             ];
         } elseif (!empty($data['is_langsung'])) {
             $fields = [
@@ -600,7 +599,6 @@ PROMPT;
                 'profil_peserta' => 'Profil Peserta (opsional)',
                 'hasil_dicapai' => 'Hasil yang Dicapai',
                 'evaluasi_rekomendasi' => 'Catatan Evaluasi & Rekomendasi',
-                'lampiran_info' => 'Metadata Lampiran',
             ];
         } else {
             $fields = [
@@ -621,7 +619,6 @@ PROMPT;
                 'kendala' => 'Kendala yang Dihadapi',
                 'solusi' => 'Solusi yang Dilakukan',
                 'evaluasi_rekomendasi' => 'Catatan Evaluasi & Rekomendasi',
-                'lampiran_info' => 'Metadata Lampiran',
             ];
         }
 
@@ -751,14 +748,6 @@ PROMPT;
 
             $plain = $this->toPlainSnippet((string) ($data[$key] ?? ''), 200);
             if ($plain === '') {
-                if ($meta['required']) {
-                    $findings[] = [
-                        'field' => $key,
-                        'label' => $meta['label'],
-                        'value' => '',
-                        'message' => "Kolom {$meta['label']} masih kosong dan perlu dilengkapi.",
-                    ];
-                }
                 continue;
             }
 

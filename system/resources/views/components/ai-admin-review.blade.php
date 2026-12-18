@@ -214,7 +214,7 @@
                         </div>
                         <div class="col-lg-7">
                             <h6 class="font-weight-bold text-dark mb-2" style="font-size: 0.88rem;">
-                                <i class="fas fa-check-double text-navy mr-1"></i> Pemeriksaan Konsistensi &amp; Kelengkapan
+                                <i class="fas fa-check-double text-navy mr-1"></i> Pemeriksaan Substansi &amp; Konsistensi
                             </h6>
                             ${checksHtml || '<div class="text-muted small">Tidak ada catatan pengecekan silang.</div>'}
                         </div>
